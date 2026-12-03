@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { Eye, EyeOff } from 'lucide-react'
 import { z } from 'zod'
+import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Modal from '@/components/ui/Modal'
 import type {
   AdminAccount,
@@ -126,9 +127,11 @@ export default function AdminAccountFormModal({
       }}
     >
       {isEdit && isLoadingAdmin ? (
-        <p role="status" className="py-6 text-center text-text-secondary">
-          جارٍ تحميل بيانات المشرف...
-        </p>
+        <LoadingSpinner
+          label="جارٍ تحميل بيانات المشرف..."
+          size="small"
+          className="min-h-32"
+        />
       ) : isEdit && loadErrorMessage ? (
         <p
           role="alert"

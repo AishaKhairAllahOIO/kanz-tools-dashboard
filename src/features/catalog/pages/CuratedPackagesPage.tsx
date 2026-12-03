@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import type { DataTableColumn } from '@/components/ui/DataTable'
@@ -13,8 +13,6 @@ import type {
   PackageInput,
 } from '@/features/catalog/types'
 import { ApiError } from '@/shared/api/client'
-
-const perPage = 20
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -31,14 +29,13 @@ function getErrorMessage(error: unknown): string {
 
 export default function CuratedPackagesPage() {
   const navigate = useNavigate()
-  const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [notice, setNotice] = useState('')
-  const packagesQuery = usePackages(page, perPage)
+  const packagesQuery = usePackages()
   const createPackage = useCreatePackage()
 
-  const packages = packagesQuery.data?.data ?? []
+  const packages = packagesQuery.data ?? []
   const searchTerm = search.trim().toLocaleLowerCase()
   const filteredPackages = packages.filter((item) =>
     [item.name, item.description]
@@ -47,27 +44,40 @@ export default function CuratedPackagesPage() {
       .includes(searchTerm),
   )
 
-  const closeForm = () => {
+  const closeForm = useCallback(() => {
     setIsFormOpen(false)
     createPackage.reset()
-  }
+  // createPackage.reset is stable (TanStack Query mutation object identity is stable)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createPackage.reset])
 
-  const openCreateForm = () => {
+  const openCreateForm = useCallback(() => {
     setNotice('')
     createPackage.reset()
     setIsFormOpen(true)
-  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createPackage.reset])
 
-  const handleSubmit = (input: PackageInput) => {
+  const handleSubmit = useCallback((input: PackageInput) => {
     createPackage.mutate(input, {
       onSuccess: () => {
-        closeForm()
+        setIsFormOpen(false)
+        createPackage.reset()
         setNotice('تمت إضافة الباقة بنجاح.')
       },
     })
-  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createPackage.mutate, createPackage.reset])
 
-  const columns: DataTableColumn<CuratedPackage>[] = [
+  const handleRowClick = useCallback((item: CuratedPackage) => {
+    navigate(`/catalog/curated-packages/${item.id}`)
+  }, [navigate])
+
+  const getRowLabel = useCallback((item: CuratedPackage) => `عرض تفاصيل ${item.name}`, [])
+
+  const getPackageRowKey = useCallback((item: CuratedPackage) => item.id, [])
+
+  const columns: DataTableColumn<CuratedPackage>[] = useMemo(() => [
     {
       key: 'name',
       header: 'اسم الباقة',
@@ -75,7 +85,7 @@ export default function CuratedPackagesPage() {
     },
     {
       key: 'items',
-      header: 'العناصر',
+      header: 'الوحدات',
       render: (item) => (
         <span className="text-text-secondary">{item.items.length}</span>
       ),
@@ -100,7 +110,9 @@ export default function CuratedPackagesPage() {
         </span>
       ),
     },
-  ]
+  // navigate is stable (React Router guarantees identity across renders)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [])
 
   return (
     <section className="space-y-6">
@@ -119,13 +131,6 @@ export default function CuratedPackagesPage() {
           <Plus size={18} aria-hidden="true" />
           إضافة باقة
         </button>
-      </div>
-
-      <div
-        role="status"
-        className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-text-secondary"
-      >
-        وضع تجريبي: بيانات الباقات محلية، ولن تُحفظ في الخادم أو بعد إعادة تحميل الصفحة.
       </div>
 
       {notice && (
@@ -172,61 +177,30 @@ export default function CuratedPackagesPage() {
       <DataTable
         columns={columns}
         rows={filteredPackages}
-        getRowKey={(item) => item.id}
+        getRowKey={getPackageRowKey}
         isLoading={packagesQuery.isLoading}
-        onRowClick={(item) =>
-          navigate(`/catalog/curated-packages/${item.id}`)
-        }
-        getRowLabel={(item) => `عرض تفاصيل ${item.name}`}
+        onRowClick={handleRowClick}
+        getRowLabel={getRowLabel}
         emptyMessage={
           searchTerm
-            ? 'لا توجد باقات تطابق البحث في هذه الصفحة.'
+            ? 'لا توجد باقات تطابق البحث.'
             : 'لا توجد باقات لعرضها.'
         }
       />
 
-      {packagesQuery.data?.meta && packagesQuery.data.meta.lastPage > 1 && (
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-text-secondary">
-            الصفحة {packagesQuery.data.meta.page} من{' '}
-            {packagesQuery.data.meta.lastPage} (
-            {packagesQuery.data.meta.total} باقة)
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setPage((currentPage) => currentPage - 1)}
-              disabled={page <= 1 || packagesQuery.isFetching}
-              className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              السابق
-            </button>
-            <button
-              type="button"
-              onClick={() => setPage((currentPage) => currentPage + 1)}
-              disabled={
-                page >= packagesQuery.data.meta.lastPage ||
-                packagesQuery.isFetching
-              }
-              className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              التالي
-            </button>
-          </div>
-        </div>
+      {isFormOpen && (
+        <PackageFormModal
+          isOpen={isFormOpen}
+          isSubmitting={createPackage.isPending}
+          errorMessage={
+            createPackage.error
+              ? getErrorMessage(createPackage.error)
+              : undefined
+          }
+          onClose={closeForm}
+          onSubmit={handleSubmit}
+        />
       )}
-
-      <PackageFormModal
-        isOpen={isFormOpen}
-        isSubmitting={createPackage.isPending}
-        errorMessage={
-          createPackage.error
-            ? getErrorMessage(createPackage.error)
-            : undefined
-        }
-        onClose={closeForm}
-        onSubmit={handleSubmit}
-      />
     </section>
   )
 }

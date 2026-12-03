@@ -1,12 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Plus } from 'lucide-react'
-import type { DataTableColumn } from '@/components/ui/DataTable'
-import DataTable from '@/components/ui/DataTable'
+import { Check, Copy } from 'lucide-react'
+import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Modal from '@/components/ui/Modal'
-import DeliveryTaskFormModal from '@/features/operations/components/DeliveryTaskFormModal'
 import {
   useAssignDeliveryTask,
-  useCreateDeliveryTask,
   useDeliveryTasks,
   useEmployees,
 } from '@/features/operations/hooks/useOperations'
@@ -45,34 +42,33 @@ const taskStatusLabels: Record<DeliveryTaskStatus, string> = {
   CANCELLED: 'ملغاة',
 }
 
-function formatDateTime(value: string | null): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : date.toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })
+function getTaskStatusClassName(status: DeliveryTaskStatus): string {
+  if (status === 'COMPLETED') return 'bg-success-soft text-success'
+  if (status === 'CANCELLED') return 'bg-danger-soft text-danger'
+  if (status === 'IN_PROGRESS') return 'bg-primary-soft text-primary'
+  return 'bg-warning-soft text-warning'
 }
 
 export default function TasksPage() {
   const [statusFilter, setStatusFilter] = useState<DeliveryTaskStatus | ''>('')
   const [typeFilter, setTypeFilter] = useState<DeliveryTaskType | ''>('')
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [assignmentTarget, setAssignmentTarget] =
     useState<TaskAssignmentTarget | null>(null)
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('')
   const [notice, setNotice] = useState('')
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [copyError, setCopyError] = useState('')
 
-  const tasksQuery = useDeliveryTasks(
-    statusFilter || undefined,
-    typeFilter || undefined,
-  )
+  const tasksQuery = useDeliveryTasks()
   const employeesQuery = useEmployees(null, 100)
-  const createTask = useCreateDeliveryTask()
   const assignTask = useAssignDeliveryTask()
 
   const employees = employeesQuery.data?.data ?? []
   const activeEmployees = employees.filter(
     (employee) => employee.status === 'ACTIVE' && employee.isActive,
+  )
+  const selectedEmployee = activeEmployees.find(
+    (employee) => employee.id === selectedEmployeeId,
   )
   const orderGroups = useMemo(() => {
     const groups = new Map<string, OrderTaskGroup>()
@@ -81,29 +77,83 @@ export default function TasksPage() {
       if (group) {
         group.tasks.push(task)
       } else {
-        groups.set(task.orderId, { orderId: task.orderId, tasks: [task] })
+        groups.set(task.orderId, {
+          orderId: task.orderId,
+          tasks: [task],
+        })
       }
     }
     return [...groups.values()]
   }, [tasksQuery.data?.data])
+  const visibleOrderGroups = useMemo(
+    () =>
+      orderGroups.filter((group) =>
+        group.tasks.some(
+          (task) =>
+            (!statusFilter || task.status === statusFilter) &&
+            (!typeFilter || task.taskType === typeFilter),
+        ),
+      ),
+    [orderGroups, statusFilter, typeFilter],
+  )
 
-  const closeCreateModal = () => {
-    if (createTask.isPending) return
-    setIsCreateOpen(false)
-    createTask.reset()
-  }
-
-  const handleCreateTask = (
-    input: Parameters<typeof createTask.mutate>[0],
+  const getAssignableTasks = (
+    group: OrderTaskGroup,
+    assignmentType: OrderTaskAssignmentType,
   ) => {
-    createTask.mutate(input, {
-      onSuccess: () => {
-        setIsCreateOpen(false)
-        createTask.reset()
-        setNotice('تم إنشاء المهمة.')
-      },
-    })
+    const taskType =
+      assignmentType === 'delivery' ? 'DELIVERY_TO_CLIENT' : 'RETURN_PICKUP'
+    return group.tasks.filter((task) => task.taskType === taskType)
   }
+
+  const canAssignTasks = (tasks: DeliveryTask[]) =>
+    tasks.length > 0 &&
+    tasks.every(
+      (task) => task.status === 'PENDING' && task.assignedEmployeeId === null,
+    )
+
+  const copyId = async (id: string) => {
+    setCopyError('')
+    if (!navigator.clipboard?.writeText) {
+      setCopyError('تعذّر الوصول إلى الحافظة لنسخ المعرّف.')
+      return
+    }
+
+    try {
+      await navigator.clipboard.writeText(id)
+      setCopiedId(id)
+    } catch {
+      setCopiedId(null)
+      setCopyError('تعذّر نسخ المعرّف. تحقق من صلاحية الحافظة وحاول مجددًا.')
+    }
+  }
+
+  const copyIdButton = (id: string, label: string) => (
+    <div className="inline-flex max-w-full flex-wrap items-center gap-2">
+      <span className="text-xs font-medium text-text-secondary">{label}</span>
+      <code
+        dir="ltr"
+        title={id}
+        className="rounded-md bg-surface-muted px-2 py-1 text-xs text-text-primary"
+      >
+        {id.length > 14 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id}
+      </code>
+      <button
+        type="button"
+        onClick={() => void copyId(id)}
+        aria-label={`${copiedId === id ? 'تم نسخ' : 'نسخ'} ${label}`}
+        title={copiedId === id ? 'تم النسخ' : `نسخ ${label}`}
+        className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text-secondary transition hover:border-primary/40 hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        {copiedId === id ? (
+          <Check size={14} aria-hidden="true" />
+        ) : (
+          <Copy size={14} aria-hidden="true" />
+        )}
+        {copiedId === id ? 'تم النسخ' : 'نسخ'}
+      </button>
+    </div>
+  )
 
   const openAssignModal = (
     group: OrderTaskGroup,
@@ -155,159 +205,44 @@ export default function TasksPage() {
     )
   }
 
-  const columns: DataTableColumn<OrderTaskGroup>[] = [
-    {
-      key: 'order',
-      header: 'الطلب',
-      render: (group) => (
-        <span dir="ltr" className="inline-block text-start font-mono text-xs">
-          {group.orderId}
-        </span>
-      ),
-    },
-    {
-      key: 'tasks',
-      header: 'المهام والعناصر',
-      render: (group) => (
-        <div className="space-y-2">
-          {group.tasks.map((task) => (
-            <div key={task.id} className="flex flex-wrap items-center gap-2">
-              <span className="text-text-secondary">
-                {taskTypeLabels[task.taskType]}
-              </span>
-              <span dir="ltr" className="font-mono text-xs text-text-muted">
-                {task.orderItemId}
-              </span>
-              <span
-                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                  task.status === 'COMPLETED'
-                    ? 'bg-success-soft text-success'
-                    : task.status === 'CANCELLED'
-                      ? 'bg-danger-soft text-danger'
-                      : task.status === 'IN_PROGRESS'
-                        ? 'bg-primary-soft text-primary'
-                        : 'bg-warning-soft text-warning'
-                }`}
-              >
-                {taskStatusLabels[task.status]}
-              </span>
-            </div>
-          ))}
-        </div>
-      ),
-    },
-    {
-      key: 'employee',
-      header: 'الموظف المكلّف',
-      render: (group) => {
-        const employeeIds = [
-          ...new Set(
-            group.tasks
-              .map((task) => task.assignedEmployeeId)
-              .filter((employeeId): employeeId is string => employeeId !== null),
-          ),
-        ]
-        if (employeeIds.length === 0) {
-          return <span className="text-text-secondary">غير مسندة</span>
-        }
-
-        return (
-          <div className="space-y-1">
-            {employeeIds.map((employeeId) => {
-              const employee = employees.find((item) => item.id === employeeId)
-              return (
-                <p key={employeeId} dir="auto" className="text-text-secondary">
-                  {employee?.fullName ?? employeeId}
-                </p>
-              )
-            })}
-          </div>
-        )
-      },
-    },
-    {
-      key: 'scheduledAt',
-      header: 'المواعيد',
-      render: (group) => (
-        <div className="space-y-1">
-          {group.tasks.map((task) => (
-            <p key={task.id} className="whitespace-nowrap text-text-secondary">
-              {formatDateTime(task.scheduledAt)}
-            </p>
-          ))}
-        </div>
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'إجراءات الطلب',
-      className: 'whitespace-nowrap',
-      render: (group) => {
-        const deliveryTasks = group.tasks.filter(
-          (task) => task.taskType === 'DELIVERY_TO_CLIENT',
-        )
-        const returnTasks = group.tasks.filter(
-          (task) => task.taskType === 'RETURN_PICKUP',
-        )
-        const canAssign = (tasks: DeliveryTask[]) =>
-          tasks.length > 0 &&
-          tasks.every(
-            (task) =>
-              task.status === 'PENDING' && task.assignedEmployeeId === null,
-          )
-
-        return (
-          <div className="flex flex-col items-start gap-2">
-            {canAssign(deliveryTasks) && (
-              <button
-                type="button"
-                onClick={() => openAssignModal(group, 'delivery')}
-                disabled={employeesQuery.isError || activeEmployees.length === 0}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-primary transition hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                إسناد التوصيل ({deliveryTasks.length})
-              </button>
-            )}
-            {canAssign(returnTasks) && (
-              <button
-                type="button"
-                onClick={() => openAssignModal(group, 'return')}
-                disabled={employeesQuery.isError || activeEmployees.length === 0}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-primary transition hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                إسناد الإرجاع ({returnTasks.length})
-              </button>
-            )}
-            {!canAssign(deliveryTasks) && !canAssign(returnTasks) && (
-              <span className="text-text-muted">—</span>
-            )}
-          </div>
-        )
-      },
-    },
-  ]
+  if (tasksQuery.isLoading) {
+    return <LoadingSpinner label="جارٍ تحميل الطلبات والمهام..." fullPage />
+  }
 
   return (
     <section className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1>مهام التوصيل</h1>
+          <h1 className="text-2xl font-bold text-text-primary">مهام التوصيل</h1>
           <p className="mt-1 text-text-secondary">
-            متابعة مهام التوصيل والاستلام وإسنادها إلى الموظفين
+            تابع الطلبات ومهام التوصيل والاستلام، وأسند المهام إلى الموظفين.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            createTask.reset()
-            setNotice('')
-            setIsCreateOpen(true)
-          }}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-semibold text-text-inverse transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-        >
-          <Plus size={18} aria-hidden="true" />
-          إنشاء مهمة
-        </button>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <p className="text-sm text-text-secondary">إجمالي الطلبات</p>
+          <p className="mt-2 text-2xl font-bold text-text-primary">
+            {orderGroups.length}
+          </p>
+        </div>
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <p className="text-sm text-text-secondary">إجمالي المهام</p>
+          <p className="mt-2 text-2xl font-bold text-text-primary">
+            {tasksQuery.data?.data.length ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <p className="text-sm text-text-secondary">بانتظار الإسناد</p>
+          <p className="mt-2 text-2xl font-bold text-warning">
+            {(tasksQuery.data?.data ?? []).filter(
+              (task) =>
+                task.status === 'PENDING' &&
+                task.assignedEmployeeId === null,
+            ).length}
+          </p>
+        </div>
       </div>
 
       {notice && (
@@ -317,6 +252,21 @@ export default function TasksPage() {
         >
           {notice}
         </div>
+      )}
+
+      {copyError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
+        >
+          {copyError}
+        </p>
+      )}
+
+      {copiedId && !copyError && (
+        <p role="status" className="text-sm text-success">
+          تم نسخ المعرّف إلى الحافظة.
+        </p>
       )}
 
       {tasksQuery.isError && (
@@ -352,113 +302,317 @@ export default function TasksPage() {
         </div>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <label className="flex flex-1 flex-col gap-2 text-sm font-medium text-text-secondary">
-          حالة المهمة
-          <select
-            value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value as DeliveryTaskStatus | '')
-            }
-            className="rounded-lg border border-border bg-surface px-3 py-2.5 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-          >
-            <option value="">كل الحالات</option>
-            <option value="PENDING">معلقة</option>
-            <option value="ASSIGNED">مسندة</option>
-            <option value="IN_PROGRESS">قيد التنفيذ</option>
-            <option value="COMPLETED">مكتملة</option>
-            <option value="CANCELLED">ملغاة</option>
-          </select>
-        </label>
-        <label className="flex flex-1 flex-col gap-2 text-sm font-medium text-text-secondary">
-          نوع المهمة
-          <select
-            value={typeFilter}
-            onChange={(event) =>
-              setTypeFilter(event.target.value as DeliveryTaskType | '')
-            }
-            className="rounded-lg border border-border bg-surface px-3 py-2.5 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-          >
-            <option value="">كل الأنواع</option>
-            <option value="DELIVERY_TO_CLIENT">توصيل إلى العميل</option>
-            <option value="RETURN_PICKUP">استلام الإرجاع من العميل</option>
-            <option value="PICKUP_FROM_OWNER">استلام من المالك</option>
-            <option value="RETURN_TO_OWNER">إعادة إلى المالك</option>
-          </select>
-        </label>
+      <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+        <div className="mb-4">
+          <h2 className="font-semibold text-text-primary">تصفية المهام</h2>
+          <p className="mt-1 text-sm text-text-secondary">
+            اختر الحالة أو النوع. سيظل عرض جميع مهام الطلب الواحد معًا.
+          </p>
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <label className="flex flex-1 flex-col gap-2 text-sm font-medium text-text-secondary">
+            حالة المهمة
+            <select
+              value={statusFilter}
+              onChange={(event) =>
+                setStatusFilter(event.target.value as DeliveryTaskStatus | '')
+              }
+              className="rounded-lg border border-border bg-surface px-3 py-2.5 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            >
+              <option value="">كل الحالات</option>
+              <option value="PENDING">معلقة</option>
+              <option value="ASSIGNED">مسندة</option>
+              <option value="IN_PROGRESS">قيد التنفيذ</option>
+              <option value="COMPLETED">مكتملة</option>
+              <option value="CANCELLED">ملغاة</option>
+            </select>
+          </label>
+          <label className="flex flex-1 flex-col gap-2 text-sm font-medium text-text-secondary">
+            نوع المهمة
+            <select
+              value={typeFilter}
+              onChange={(event) =>
+                setTypeFilter(event.target.value as DeliveryTaskType | '')
+              }
+              className="rounded-lg border border-border bg-surface px-3 py-2.5 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            >
+              <option value="">كل الأنواع</option>
+              <option value="DELIVERY_TO_CLIENT">توصيل إلى العميل</option>
+              <option value="RETURN_PICKUP">استلام الإرجاع من العميل</option>
+              <option value="PICKUP_FROM_OWNER">استلام من المالك</option>
+              <option value="RETURN_TO_OWNER">إعادة إلى المالك</option>
+            </select>
+          </label>
+        </div>
       </div>
 
-      <DataTable
-        columns={columns}
-        rows={orderGroups}
-        getRowKey={(group) => group.orderId}
-        isLoading={tasksQuery.isLoading}
-        emptyMessage="لا توجد طلبات تطابق المرشحات."
-      />
+      {tasksQuery.isError ? null : visibleOrderGroups.length === 0 ? (
+        <div
+          role="status"
+          className="rounded-xl border border-border bg-surface px-6 py-12 text-center"
+        >
+          <h2 className="text-lg font-semibold text-text-primary">
+            {orderGroups.length === 0
+              ? 'لا توجد مهام توصيل حاليًا'
+              : 'لا توجد طلبات مطابقة'}
+          </h2>
+          <p className="mt-2 text-sm text-text-secondary">
+            {orderGroups.length === 0
+              ? 'ستظهر هنا الطلبات عند توفر مهام توصيل أو استلام.'
+              : 'جرّب تغيير المرشحات لعرض طلبات أخرى.'}
+          </p>
+          {orderGroups.length > 0 && (statusFilter || typeFilter) && (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('')
+                setTypeFilter('')
+              }}
+              className="mt-4 rounded-lg border border-border px-3 py-2 text-sm font-medium text-text-primary transition hover:bg-surface-muted"
+            >
+              مسح المرشحات
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {visibleOrderGroups.map((group) => {
+            const deliveryTasks = getAssignableTasks(group, 'delivery')
+            const returnTasks = getAssignableTasks(group, 'return')
+            const assignedEmployees = [
+              ...new Set(
+                group.tasks
+                  .map((task) => task.assignedEmployeeId)
+                  .filter(
+                    (employeeId): employeeId is string =>
+                      employeeId !== null,
+                  ),
+              ),
+            ]
 
-      <DeliveryTaskFormModal
-        isOpen={isCreateOpen}
-        isSubmitting={createTask.isPending}
-        errorMessage={
-          createTask.error
-            ? getOperationsErrorMessage(createTask.error)
-            : undefined
-        }
-        onClose={closeCreateModal}
-        onSubmit={handleCreateTask}
-      />
+            return (
+              <article
+                key={group.orderId}
+                className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"
+              >
+                <header className="flex flex-col gap-4 border-b border-border bg-surface-muted/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-text-secondary">
+                      طلب · {group.tasks.length} مهام
+                    </p>
+                    <div className="mt-2">
+                      {copyIdButton(group.orderId, 'معرّف الطلب')}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canAssignTasks(deliveryTasks) && (
+                      <button
+                        type="button"
+                        onClick={() => openAssignModal(group, 'delivery')}
+                        disabled={
+                          employeesQuery.isError || activeEmployees.length === 0
+                        }
+                        className="rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-text-inverse transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        إسناد التوصيل · {deliveryTasks.length}
+                      </button>
+                    )}
+                    {canAssignTasks(returnTasks) && (
+                      <button
+                        type="button"
+                        onClick={() => openAssignModal(group, 'return')}
+                        disabled={
+                          employeesQuery.isError || activeEmployees.length === 0
+                        }
+                        className="rounded-lg border border-primary/30 bg-surface px-3.5 py-2 text-sm font-semibold text-primary transition hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        إسناد استلام الإرجاع · {returnTasks.length}
+                      </button>
+                    )}
+                    {assignedEmployees.length > 0 && (
+                      <span className="text-xs text-text-secondary">
+                        {assignedEmployees.length} موظف مسند
+                      </span>
+                    )}
+                  </div>
+                </header>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[760px] border-collapse text-sm">
+                    <thead className="bg-surface-muted text-xs text-text-secondary">
+                      <tr>
+                        <th scope="col" className="px-4 py-3 text-start font-semibold">
+                          نوع المهمة
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-start font-semibold">
+                          الحالة
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-start font-semibold">
+                          عنصر الطلب
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-start font-semibold">
+                          الوحدة
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-start font-semibold">
+                          الموظف المكلّف
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {group.tasks.map((task) => {
+                        const employee = employees.find(
+                          (item) => item.id === task.assignedEmployeeId,
+                        )
+
+                        return (
+                          <tr
+                            key={task.id}
+                            className="transition-colors hover:bg-surface-muted/50"
+                          >
+                            <td className="whitespace-nowrap px-4 py-4 font-medium text-text-primary">
+                              {taskTypeLabels[task.taskType]}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-4">
+                              <span
+                                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${getTaskStatusClassName(task.status)}`}
+                              >
+                                {taskStatusLabels[task.status]}
+                              </span>
+                            </td>
+                            <td className="px-4 py-4">
+                              {copyIdButton(
+                                task.orderItemId,
+                                'معرّف عنصر الطلب',
+                              )}
+                            </td>
+                            <td className="px-4 py-4">
+                              {copyIdButton(task.unitId, 'معرّف الوحدة')}
+                            </td>
+                            <td className="px-4 py-4">
+                              {employee ? (
+                                <span className="font-medium text-text-primary">
+                                  {employee.fullName}
+                                </span>
+                              ) : task.assignedEmployeeId ? (
+                                copyIdButton(
+                                  task.assignedEmployeeId,
+                                  'معرّف الموظف',
+                                )
+                              ) : (
+                                <span className="text-text-secondary">
+                                  بانتظار الإسناد
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
 
       <Modal
         isOpen={Boolean(assignmentTarget)}
         title={
           assignmentTarget?.assignmentType === 'return'
-            ? 'إسناد مهام الإرجاع'
+            ? 'إسناد استلام الإرجاع'
             : 'إسناد مهام التوصيل'
         }
         onClose={closeAssignModal}
       >
         <div className="space-y-5">
-          <p className="text-sm text-text-secondary">
-            سيتم إسناد {assignmentTarget?.tasks.length ?? 0} مهمة للطلب{' '}
-            <span dir="ltr" className="font-mono text-xs">
-              {assignmentTarget?.orderId}
-            </span>{' '}
-            إلى الموظف المحدد.
-          </p>
+          <div className="rounded-xl border border-primary/20 bg-primary-soft p-4">
+            <p className="text-sm font-semibold text-primary">
+              {assignmentTarget?.assignmentType === 'return'
+                ? 'إسناد مهام استلام الإرجاع'
+                : 'إسناد مهام التوصيل'}
+            </p>
+            <p className="mt-1 text-sm text-text-secondary">
+              سيتم إسناد {assignmentTarget?.tasks.length ?? 0} مهمة{' '}
+              {assignmentTarget?.assignmentType === 'return'
+                ? 'استلام إرجاع'
+                : 'توصيل'}{' '}
+              لهذا الطلب إلى الموظف الذي تختاره.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border border-border bg-surface p-3">
+                <p className="text-xs text-text-secondary">عدد المهام</p>
+                <p className="mt-1 font-semibold text-text-primary">
+                  {assignmentTarget?.tasks.length ?? 0} مهمة
+                </p>
+              </div>
+              <div className="rounded-lg border border-border bg-surface p-3">
+                {assignmentTarget &&
+                  copyIdButton(assignmentTarget.orderId, 'معرّف الطلب')}
+              </div>
+            </div>
+          </div>
 
           {employeesQuery.isLoading ? (
-            <p role="status" className="text-sm text-text-secondary">
-              جارٍ تحميل الموظفين...
-            </p>
+            <LoadingSpinner
+              label="جارٍ تحميل قائمة الموظفين..."
+              size="small"
+              className="min-h-24 rounded-xl border border-border bg-surface-muted p-4"
+            />
           ) : employeesQuery.error ? (
-            <p role="alert" className="text-sm text-danger">
+            <p
+              role="alert"
+              className="rounded-xl border border-danger/40 bg-danger-soft p-4 text-sm text-danger"
+            >
               {getOperationsErrorMessage(employeesQuery.error)}
             </p>
           ) : activeEmployees.length === 0 ? (
-            <p role="status" className="text-sm text-text-secondary">
+            <p
+              role="status"
+              className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm text-text-primary"
+            >
               لا يوجد موظفون نشطون متاحون للإسناد.
             </p>
           ) : (
-            <div>
+            <div className="rounded-xl border border-border p-4">
               <label
                 htmlFor="task-employee"
-                className="mb-2 block font-medium text-text-primary"
+                className="mb-1 block font-semibold text-text-primary"
               >
-                الموظف
+                اختر الموظف المسؤول
               </label>
+              <p className="mb-3 text-sm text-text-secondary">
+                الموظفون النشطون المتاحون: {activeEmployees.length}
+              </p>
               <select
                 id="task-employee"
                 value={selectedEmployeeId}
                 onChange={(event) => setSelectedEmployeeId(event.target.value)}
-                className="w-full rounded-lg border border-border bg-canvas px-3 py-2.5 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                disabled={assignTask.isPending}
+                className="w-full rounded-lg border border-border bg-canvas px-3 py-3 text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <option value="">اختر موظفًا</option>
                 {activeEmployees.map((employee: Employee) => (
                   <option key={employee.id} value={employee.id}>
-                    {employee.fullName} — {employee.employeeCode}
+                    {employee.fullName} · {employee.employeeCode}
                   </option>
                 ))}
               </select>
+              {selectedEmployee && (
+                <div className="mt-3 flex items-center gap-3 rounded-lg bg-surface-muted p-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary">
+                    {selectedEmployee.fullName.slice(0, 1)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-text-primary">
+                      {selectedEmployee.fullName}
+                    </p>
+                    <p className="mt-0.5 text-xs text-text-secondary">
+                      {selectedEmployee.employeeCode} · {selectedEmployee.phone}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -477,12 +631,12 @@ export default function TasksPage() {
             </p>
           )}
 
-          <div className="flex justify-end gap-3 border-t border-border pt-5">
+          <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={closeAssignModal}
               disabled={assignTask.isPending}
-              className="rounded-lg border border-border px-4 py-2.5 font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-lg border border-border px-4 py-2.5 font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-28"
             >
               إلغاء
             </button>
@@ -494,9 +648,13 @@ export default function TasksPage() {
                 !selectedEmployeeId ||
                 activeEmployees.length === 0
               }
-              className="rounded-lg bg-primary px-4 py-2.5 font-semibold text-text-inverse transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-lg bg-primary px-4 py-2.5 font-semibold text-text-inverse transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-44"
             >
-              {assignTask.isPending ? 'جارٍ الإسناد...' : 'تأكيد الإسناد'}
+              {assignTask.isPending
+                ? 'جارٍ الإسناد...'
+                : assignmentTarget?.assignmentType === 'return'
+                  ? 'تأكيد إسناد الاستلام'
+                  : 'تأكيد إسناد التوصيل'}
             </button>
           </div>
         </div>

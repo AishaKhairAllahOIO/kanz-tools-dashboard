@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { AppIcon, type IconParkIcon } from "@/components/ui/AppIcon";
 import { NavLink } from "react-router";
 
@@ -9,7 +10,10 @@ interface SidebarNavItemProps {
   icon: IconParkIcon;
   label: string;
 }
-export default function SidebarNavItem({
+
+// memo: props are primitives + stable icon ref from NAV_ITEMS (module-level const).
+// Re-renders only when active route changes or onCloseMobile identity changes.
+const SidebarNavItem = memo(function SidebarNavItem({
   to,
   end,
   underGroup,
@@ -25,27 +29,29 @@ export default function SidebarNavItem({
       onClick={onCloseMobile}
       className={({ isActive }) =>
         [
-          `group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs ${underGroup ? "ps-6 text-xs" : ""}  font-medium transition-colors`,
+          `group relative flex items-center gap-3 rounded-xl px-3 py-2 font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60 ${underGroup ? "ps-6" : ""}`,
           isActive
-            ? "bg-primary-soft text-primary font-semibold"
-            : "text-text-secondary hover:bg-surface-muted hover:text-text-primary",
+            ? "bg-primary/10 font-semibold text-primary shadow-sm shadow-primary/5 before:absolute before:inset-y-2 before:start-0 before:w-1 before:rounded-full before:bg-primary"
+            : "text-text-secondary hover:translate-x-[-2px] hover:bg-surface-muted hover:text-text-primary",
         ].join(" ")
       }
     >
       {({ isActive }) => (
         <>
-          <AppIcon
-            icon={icon}
-            size={20}
-            className={
+          <span
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
               isActive
-                ? "text-primary"
-                : "text-text-muted group-hover:text-text-primary"
-            }
-          />
-          <span>{label}</span>
+                ? "bg-primary/15 text-primary"
+                : "bg-surface-muted/70 text-text-muted group-hover:text-text-primary"
+            }`}
+          >
+            <AppIcon icon={icon} size={19} />
+          </span>
+          <span className="text-sm">{label}</span>
         </>
       )}
     </NavLink>
   );
-}
+});
+
+export default SidebarNavItem;

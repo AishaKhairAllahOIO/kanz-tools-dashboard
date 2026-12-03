@@ -1985,7 +1985,7 @@ paths:
         - Cart
   /api/v1/cart/packages:
     post:
-      description: The client selects one eligible physical unit for every quantity of each package item. The server prices the selected units and does not book them.
+      description: Curated packages contain specific physical unit IDs selected by an Admin. The server checks availability and prices every package unit without booking it.
       operationId: CartController_addPackage_v1
       parameters: []
       requestBody:

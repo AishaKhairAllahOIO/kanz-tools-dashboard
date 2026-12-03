@@ -1,5 +1,3 @@
-import type { Media as CatalogMedia } from '@/features/catalog/types'
-
 export type ApprovalStatus =
   | 'DRAFT'
   | 'PENDING_REVIEW'
@@ -33,6 +31,13 @@ export interface ProviderUnitVariant {
   insuranceAmount?: string
 }
 
+export interface ProviderUnitMedia {
+  id: string
+  url: string
+  mediaType: 'IMAGE' | 'VIDEO'
+  fileName?: string
+}
+
 export interface ProviderUnit {
   id: string
   providerId: string
@@ -44,7 +49,7 @@ export interface ProviderUnit {
   operationalStatus: OperationalStatus
   rejectionReason: string | null
   rentalPrices: RentalPrice[]
-  media: CatalogMedia[]
+  media: ProviderUnitMedia[]
 }
 
 export interface UnitReviewCursorMeta {
@@ -60,4 +65,50 @@ export interface UnitReviewListResponse {
 export interface UnitReviewDecision {
   status: 'APPROVED' | 'REJECTED'
   rejectionReason?: string
+}
+
+export interface CompanyUnit {
+  id: string
+  ownershipType: 'COMPANY_OWNED' | 'PROVIDER_OWNED'
+  variantId: string
+  title: string | null
+  rentalPrice: string
+  approvalStatus: 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'
+  conditionGrade: ConditionGrade | null
+  operationalStatus: OperationalStatus
+  variant: {
+    id: string
+    name: string
+    isActive: boolean
+  } | null
+  product: {
+    id: string
+    name: string
+  } | null
+  media: Array<{
+    id: string
+    url: string
+  }>
+}
+
+export interface CompanyUnitPage {
+  items: CompanyUnit[]
+  nextCursor: string | null
+}
+
+export interface CreateCompanyUnitInput {
+  title: string
+  description?: string
+  rentalPrice: number
+  conditionGrade: ConditionGrade | null
+  mediaIds?: string[]
+}
+
+export interface UploadedUnitMedia {
+  id: string
+  url: string
+  mimeType: 'image/webp'
+  fileSize: string
+  width: number
+  height: number
 }

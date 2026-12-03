@@ -1,11 +1,14 @@
 import { RouterProvider } from 'react-router';
 import { AuthSessionProvider } from './features/auth/authSession';
 import { router } from './app/router';
+import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 
 export default function App() {
   return (
-    <AuthSessionProvider>
-      <RouterProvider router={router} />
-    </AuthSessionProvider>
+    <ThemeProvider>
+      <AuthSessionProvider>
+        <RouterProvider router={router} />
+      </AuthSessionProvider>
+    </ThemeProvider>
   );
 }

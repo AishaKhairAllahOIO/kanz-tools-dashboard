@@ -3043,54 +3043,6 @@ paths:
 
 
         **الغرض:** عرض جميع مهام التوصيل والإرجاع في لوحة الإدارة."
-    post:
-      tags:
-        - Admin
-      summary: Create a delivery task
-      operationId: adminCreateDeliveryTask
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/DeliveryTaskCreate"
-      responses:
-        "201":
-          description: Task created
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/SuccessEnvelope"
-                  - type: object
-                    properties:
-                      data:
-                        $ref: "#/components/schemas/DeliveryTask"
-          headers:
-            Location:
-              $ref: "#/components/headers/Location"
-        "400":
-          $ref: "#/components/responses/BadRequestError"
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "403":
-          $ref: "#/components/responses/ForbiddenError"
-        "422":
-          $ref: "#/components/responses/ValidationError"
-        "429":
-          $ref: "#/components/responses/RateLimitError"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-      parameters:
-        - $ref: "#/components/parameters/Page"
-        - $ref: "#/components/parameters/PerPage"
-      x-roles:
-        - ADMIN
-      x-audience: Admin
-      description: "**الجهة المستخدمة:** لوحة الإدارة.
-
-
-        **الغرض:** إنشاء مهمة توصيل أو استلام."
   /admin/delivery/tasks/{taskId}/assign:
     post:
       tags:
@@ -6067,20 +6019,12 @@ components:
     PackageItemInput:
       type: object
       required:
-        - variantId
-        - quantity
+        - unitId
       properties:
-        variantId:
+        unitId:
           type: string
           format: uuid
-        quantity:
-          type: integer
-          minimum: 1
-        minimumCondition:
-          $ref: "#/components/schemas/ConditionGrade"
-        specifications:
-          type: object
-          additionalProperties: true
+          description: ID of one specific physical unit included in the curated package.
     PackageItem:
       allOf:
         - $ref: "#/components/schemas/PackageItemInput"
@@ -6557,24 +6501,6 @@ components:
         - IN_PROGRESS
         - COMPLETED
         - CANCELLED
-    DeliveryTaskCreate:
-      type: object
-      required:
-        - orderItemId
-        - taskType
-      properties:
-        orderItemId:
-          type: string
-          format: uuid
-        taskType:
-          $ref: "#/components/schemas/DeliveryTaskType"
-        scheduledAt:
-          type: string
-          format: date-time
-        notes:
-          type: string
-          maxLength: 1000
-      additionalProperties: false
     DeliveryTaskUpdate:
       type: object
       properties:

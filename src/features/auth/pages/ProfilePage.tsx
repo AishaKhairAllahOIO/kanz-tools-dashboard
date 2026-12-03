@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
+import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { updateCurrentAccount } from '@/features/auth/api/authApi'
 import { useAuthSession } from '@/features/auth/useAuthSession'
 
@@ -52,11 +53,7 @@ export default function ProfilePage() {
   })
 
   if (!user) {
-    return (
-      <p role="status" className="text-sm text-text-secondary">
-        جارٍ تحميل بيانات الحساب...
-      </p>
-    )
+    return <LoadingSpinner label="جارٍ تحميل بيانات الحساب..." fullPage />
   }
 
   return (

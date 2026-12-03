@@ -1,5 +1,7 @@
-import { useState } from 'react'
-import { Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
+import { CircleCheck, Pencil, Plus, PowerOff, Trash2 } from 'lucide-react'
+import CursorPagination from '@/components/ui/CursorPagination'
+import IconButton from '@/components/ui/IconButton'
 import type { DataTableColumn } from '@/components/ui/DataTable'
 import DataTable from '@/components/ui/DataTable'
 import Modal from '@/components/ui/Modal'
@@ -47,32 +49,35 @@ export default function EmployeesPage() {
   const [notice, setNotice] = useState('')
   const employeeDetailsQuery = useEmployee(editingEmployeeId)
 
-  const closeForm = () => {
+  const closeForm = useCallback(() => {
     if (createEmployee.isPending || updateEmployee.isPending) return
 
     setIsFormOpen(false)
     setEditingEmployeeId(null)
     createEmployee.reset()
     updateEmployee.reset()
-  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createEmployee.isPending, createEmployee.reset, updateEmployee.isPending, updateEmployee.reset])
 
-  const openCreateForm = () => {
+  const openCreateForm = useCallback(() => {
     createEmployee.reset()
     updateEmployee.reset()
     setEditingEmployeeId(null)
     setNotice('')
     setIsFormOpen(true)
-  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createEmployee.reset, updateEmployee.reset])
 
-  const openEditForm = (employee: Employee) => {
+  const openEditForm = useCallback((employee: Employee) => {
     createEmployee.reset()
     updateEmployee.reset()
     setEditingEmployeeId(employee.id)
     setNotice('')
     setIsFormOpen(true)
-  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createEmployee.reset, updateEmployee.reset])
 
-  const handleFormSubmit = (submission: EmployeeFormSubmission) => {
+  const handleFormSubmit = useCallback((submission: EmployeeFormSubmission) => {
     if (submission.mode === 'create') {
       createEmployee.mutate(submission.input, {
         onSuccess: () => {
@@ -97,16 +102,19 @@ export default function EmployeesPage() {
         },
       },
     )
-  }
+  // editingEmployeeId is state — include it; mutation refs are stable
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingEmployeeId, createEmployee.mutate, createEmployee.reset, updateEmployee.mutate, updateEmployee.reset])
 
-  const closeDeleteModal = () => {
+  const closeDeleteModal = useCallback(() => {
     if (deleteEmployee.isPending) return
 
     setEmployeeToDelete(null)
     deleteEmployee.reset()
-  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deleteEmployee.isPending, deleteEmployee.reset])
 
-  const handleDelete = () => {
+  const handleDelete = useCallback(() => {
     if (!employeeToDelete) return
 
     deleteEmployee.mutate(employeeToDelete.id, {
@@ -116,9 +124,11 @@ export default function EmployeesPage() {
         setNotice('تم حذف الموظف حذفًا غير نهائي وإبطال جلساته.')
       },
     })
-  }
+  // employeeToDelete is state — include it
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [employeeToDelete, deleteEmployee.mutate, deleteEmployee.reset])
 
-  const handleStatusChange = (
+  const handleStatusChange = useCallback((
     employee: Employee,
     status: EmployeeStatusUpdate,
   ) => {
@@ -138,9 +148,10 @@ export default function EmployeesPage() {
         },
       },
     )
-  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setEmployeeStatus.mutate, setEmployeeStatus.reset])
 
-  const columns: DataTableColumn<Employee>[] = [
+  const columns: DataTableColumn<Employee>[] = useMemo(() => [
     {
       key: 'name',
       header: 'اسم الموظف',
@@ -152,7 +163,7 @@ export default function EmployeesPage() {
       key: 'phone',
       header: 'رقم الهاتف',
       render: (employee) => (
-        <span dir="ltr" className="inline-block text-start text-text-secondary">
+        <span dir="ltr" className="inline-block text-text-secondary">
           {employee.phone}
         </span>
       ),
@@ -161,7 +172,7 @@ export default function EmployeesPage() {
       key: 'employeeCode',
       header: 'رمز الموظف',
       render: (employee) => (
-        <span dir="ltr" className="inline-block text-start text-text-secondary">
+        <span dir="ltr" className="inline-block text-text-secondary">
           {employee.employeeCode}
         </span>
       ),
@@ -226,29 +237,27 @@ export default function EmployeesPage() {
         employee.status === 'DELETED' ? (
           <span className="text-text-muted">—</span>
         ) : (
-          <div className="flex items-center gap-1">
-            <button
+          <div className="flex items-center justify-center gap-1">
+            <IconButton
               type="button"
               onClick={() => openEditForm(employee)}
-              aria-label={`تعديل ${employee.fullName}`}
+              ariaLabel={`تعديل ${employee.fullName}`}
               title="تعديل"
-              className="rounded-lg p-2 text-text-secondary transition hover:bg-surface-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <Pencil size={17} aria-hidden="true" />
-            </button>
-            <button
+              variant="edit"
+              icon={<Pencil size={17} aria-hidden="true" />}
+            />
+            <IconButton
               type="button"
               onClick={() => {
                 deleteEmployee.reset()
                 setEmployeeToDelete(employee)
               }}
-              aria-label={`حذف ${employee.fullName}`}
+              ariaLabel={`حذف ${employee.fullName}`}
               title="حذف"
-              className="rounded-lg p-2 text-text-secondary transition hover:bg-danger-soft hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
-            >
-              <Trash2 size={17} aria-hidden="true" />
-            </button>
-            <button
+              variant="danger"
+              icon={<Trash2 size={17} aria-hidden="true" />}
+            />
+            <IconButton
               type="button"
               onClick={() =>
                 handleStatusChange(
@@ -257,21 +266,27 @@ export default function EmployeesPage() {
                 )
               }
               disabled={setEmployeeStatus.isPending}
-              aria-label={
+              ariaLabel={
                 employee.status === 'ACTIVE'
                   ? `إيقاف ${employee.fullName}`
                   : `تفعيل ${employee.fullName}`
               }
               title={employee.status === 'ACTIVE' ? 'إيقاف' : 'تفعيل'}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-text-secondary transition hover:bg-surface-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Power size={16} aria-hidden="true" />
-              {employee.status === 'ACTIVE' ? 'إيقاف' : 'تفعيل'}
-            </button>
+              variant={employee.status === 'ACTIVE' ? 'danger' : 'accept'}
+              icon={
+                employee.status === 'ACTIVE'
+                  ? <PowerOff size={17} aria-hidden="true" />
+                  : <CircleCheck size={17} aria-hidden="true" />
+              }
+            />
           </div>
         ),
     },
-  ]
+  // Stable useCallback refs — only re-create columns when these change
+  ], [openEditForm, handleStatusChange, deleteEmployee.reset, setEmployeeToDelete, setEmployeeStatus.isPending])
+
+  // Stable getRowKey — avoids new arrow function reference per render
+  const getEmployeeRowKey = useCallback((employee: Employee) => employee.id, [])
 
   return (
     <section className="space-y-6">
@@ -359,7 +374,7 @@ export default function EmployeesPage() {
         <DataTable
           columns={columns}
           rows={employees}
-          getRowKey={(employee) => employee.id}
+          getRowKey={getEmployeeRowKey}
           isLoading={
             employeesQuery.isLoading ||
             (employeesQuery.isFetching && employees.length === 0)
@@ -368,112 +383,97 @@ export default function EmployeesPage() {
         />
       )}
 
-      {employeesQuery.data?.meta &&
-        employees.length > 0 &&
-        (cursorStack.length > 1 || employeesQuery.data.meta.hasMore) && (
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-text-secondary">
-            الصفحة {cursorStack.length}
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                setCursorStack((current) => current.slice(0, -1))
-              }
-              disabled={cursorStack.length <= 1 || employeesQuery.isFetching}
-              className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              السابق
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const nextCursor = employeesQuery.data?.meta?.nextCursor
-                if (nextCursor) {
-                  setCursorStack((current) => [...current, nextCursor])
-                }
-              }}
-              disabled={
-                !employeesQuery.data?.meta?.hasMore ||
-                employeesQuery.isFetching
-              }
-              className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              التالي
-            </button>
-          </div>
-        </div>
-      )}
-
-      <EmployeeFormModal
-        isOpen={isFormOpen}
-        mode={editingEmployeeId ? 'edit' : 'create'}
-        employee={employeeDetailsQuery.data}
-        isLoadingEmployee={
-          Boolean(editingEmployeeId) && employeeDetailsQuery.isLoading
+      <CursorPagination
+        currentPage={cursorStack.length}
+        hasPreviousPage={cursorStack.length > 1}
+        hasNextPage={Boolean(
+          employeesQuery.data?.meta?.hasMore &&
+            employeesQuery.data.meta.nextCursor,
+        )}
+        isLoading={employeesQuery.isFetching}
+        onPreviousPage={() =>
+          setCursorStack((current) => current.slice(0, -1))
         }
-        loadErrorMessage={
-          employeeDetailsQuery.error
-            ? getOperationsErrorMessage(employeeDetailsQuery.error)
-            : undefined
-        }
-        isSubmitting={createEmployee.isPending || updateEmployee.isPending}
-        errorMessage={
-          createEmployee.error
-            ? getOperationsErrorMessage(createEmployee.error)
-            : updateEmployee.error
-              ? getOperationsErrorMessage(updateEmployee.error)
-              : undefined
-        }
-        onClose={closeForm}
-        onRetryLoad={() => void employeeDetailsQuery.refetch()}
-        onSubmit={handleFormSubmit}
+        onNextPage={() => {
+          const nextCursor = employeesQuery.data?.meta?.nextCursor
+          if (nextCursor) {
+            setCursorStack((current) => [...current, nextCursor])
+          }
+        }}
       />
 
-      <Modal
-        isOpen={Boolean(employeeToDelete)}
-        title="تأكيد حذف الموظف"
-        onClose={closeDeleteModal}
-      >
-        <div className="space-y-5">
-          <p className="text-text-secondary">
-            هل تريد حذف حساب{' '}
-            <span className="font-semibold text-text-primary">
-              {employeeToDelete?.fullName}
-            </span>
-            ؟ سيُحذف الحساب حذفًا غير نهائي وستُبطل جلساته.
-          </p>
+      {isFormOpen && (
+        <EmployeeFormModal
+          isOpen={isFormOpen}
+          mode={editingEmployeeId ? 'edit' : 'create'}
+          employee={employeeDetailsQuery.data}
+          isLoadingEmployee={
+            Boolean(editingEmployeeId) && employeeDetailsQuery.isLoading
+          }
+          loadErrorMessage={
+            employeeDetailsQuery.error
+              ? getOperationsErrorMessage(employeeDetailsQuery.error)
+              : undefined
+          }
+          isSubmitting={createEmployee.isPending || updateEmployee.isPending}
+          errorMessage={
+            createEmployee.error
+              ? getOperationsErrorMessage(createEmployee.error)
+              : updateEmployee.error
+                ? getOperationsErrorMessage(updateEmployee.error)
+                : undefined
+          }
+          onClose={closeForm}
+          onRetryLoad={() => void employeeDetailsQuery.refetch()}
+          onSubmit={handleFormSubmit}
+        />
+      )}
 
-          {deleteEmployee.error && (
-            <p
-              role="alert"
-              className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
-            >
-              {getOperationsErrorMessage(deleteEmployee.error)}
+      {Boolean(employeeToDelete) && (
+        <Modal
+          isOpen={Boolean(employeeToDelete)}
+          title="تأكيد حذف الموظف"
+          onClose={closeDeleteModal}
+        >
+          <div className="space-y-5">
+            <p className="text-text-secondary">
+              هل تريد حذف حساب{' '}
+              <span className="font-semibold text-text-primary">
+                {employeeToDelete?.fullName}
+              </span>
+              ؟ سيُحذف الحساب حذفًا غير نهائي وستُبطل جلساته.
             </p>
-          )}
 
-          <div className="flex justify-end gap-3 border-t border-border pt-5">
-            <button
-              type="button"
-              onClick={closeDeleteModal}
-              disabled={deleteEmployee.isPending}
-              className="rounded-lg border border-border px-4 py-2.5 font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={deleteEmployee.isPending}
-              className="rounded-lg bg-danger px-4 py-2.5 font-semibold text-white transition hover:bg-danger/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {deleteEmployee.isPending ? 'جارٍ الحذف...' : 'حذف الموظف'}
-            </button>
+            {deleteEmployee.error && (
+              <p
+                role="alert"
+                className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
+              >
+                {getOperationsErrorMessage(deleteEmployee.error)}
+              </p>
+            )}
+
+            <div className="flex justify-end gap-3 border-t border-border pt-5">
+              <button
+                type="button"
+                onClick={closeDeleteModal}
+                disabled={deleteEmployee.isPending}
+                className="rounded-lg border border-border px-4 py-2.5 font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleteEmployee.isPending}
+                className="rounded-lg bg-danger px-4 py-2.5 font-semibold text-white transition hover:bg-danger/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deleteEmployee.isPending ? 'جارٍ الحذف...' : 'حذف الموظف'}
+              </button>
+            </div>
           </div>
-        </div>
-      </Modal>
+        </Modal>
+      )}
     </section>
   )
 }

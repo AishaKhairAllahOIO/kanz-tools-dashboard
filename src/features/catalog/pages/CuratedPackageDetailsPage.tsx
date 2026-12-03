@@ -1,25 +1,15 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ArrowRight, Pencil, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
-import Modal from '@/components/ui/Modal'
+import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PackageFormModal from '@/features/catalog/components/PackageFormModal'
 import {
-  useDeletePackage,
   usePackage,
   useUpdatePackage,
 } from '@/features/catalog/hooks/useCatalogResources'
-import type {
-  ConditionGrade,
-  PackageInput,
-} from '@/features/catalog/types'
+import type { PackageInput } from '@/features/catalog/types'
+import { useAvailablePackageUnits } from '@/features/marketplace/hooks/usePhysicalUnits'
 import { ApiError } from '@/shared/api/client'
-
-const conditionLabels: Record<ConditionGrade, string> = {
-  EXCELLENT: 'ممتاز',
-  GOOD: 'جيد',
-  FAIR: 'مقبول',
-  DAMAGED: 'متضرر',
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -39,35 +29,20 @@ export default function CuratedPackageDetailsPage() {
   const navigate = useNavigate()
   const packageQuery = usePackage(packageId ?? '')
   const updatePackage = useUpdatePackage()
-  const deletePackage = useDeletePackage()
+  const packageUnitsQuery = useAvailablePackageUnits(Boolean(packageQuery.data))
   const [isEditOpen, setIsEditOpen] = useState(false)
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const item = packageQuery.data
+  const packageUnitsById = useMemo(
+    () => new Map(packageUnitsQuery.data?.map((unit) => [unit.id, unit])),
+    [packageUnitsQuery.data],
+  )
 
   const closeEditModal = () => {
     if (updatePackage.isPending) return
 
     setIsEditOpen(false)
     updatePackage.reset()
-  }
-
-  const closeDeleteModal = () => {
-    if (deletePackage.isPending) return
-
-    setIsDeleteOpen(false)
-    deletePackage.reset()
-  }
-
-  const handleDelete = () => {
-    if (!packageId) return
-
-    deletePackage.mutate(packageId, {
-      onSuccess: () => {
-        setIsDeleteOpen(false)
-        navigate('/catalog/curated-packages', { replace: true })
-      },
-    })
   }
 
   const handleUpdate = (input: PackageInput) => {
@@ -85,6 +60,10 @@ export default function CuratedPackageDetailsPage() {
     )
   }
 
+  if (packageQuery.isLoading) {
+    return <LoadingSpinner label="جارٍ تحميل تفاصيل الباقة..." fullPage />
+  }
+
   return (
     <section className="space-y-6">
       <button
@@ -95,15 +74,6 @@ export default function CuratedPackageDetailsPage() {
         <ArrowRight size={17} aria-hidden="true" />
         العودة إلى الباقات
       </button>
-
-      {packageQuery.isLoading && (
-        <p
-          role="status"
-          className="rounded-xl border border-border bg-surface px-4 py-10 text-center text-text-secondary"
-        >
-          جارٍ تحميل تفاصيل الباقة...
-        </p>
-      )}
 
       {packageQuery.isError && (
         <div
@@ -154,14 +124,13 @@ export default function CuratedPackageDetailsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  deletePackage.reset()
-                  setIsDeleteOpen(true)
-                }}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-danger/40 px-4 py-2.5 font-semibold text-danger transition hover:bg-danger-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                disabled
+                title="الحذف غير متاح حتى يوفر الخادم نقطة النهاية"
+                aria-label="حذف الباقة غير متاح حاليًا"
+                className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-border px-4 py-2.5 font-semibold text-text-muted opacity-60"
               >
                 <Trash2 size={17} aria-hidden="true" />
-                حذف الباقة
+                حذف الباقة (قريبًا)
               </button>
             </div>
           </div>
@@ -189,150 +158,76 @@ export default function CuratedPackageDetailsPage() {
           <div className="space-y-4">
             <div>
               <h2 className="text-lg font-semibold text-text-primary">
-                عناصر الباقة
+                وحدات الباقة
               </h2>
               <p className="mt-1 text-sm text-text-secondary">
-                {item.items.length} عناصر
+                {item.items.length} وحدات
               </p>
             </div>
 
-            <p className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-text-secondary">
-              تفاصيل الباقة تتضمن معرّف المتغير فقط؛ لا تتوفر أسماء المتغيرات أو
-              المنتجات المرتبطة بها في الاستجابة الحالية.
-            </p>
-
             <div className="space-y-4">
-              {item.items.map((packageItem, index) => (
-                <article
-                  key={packageItem.id ?? `${packageItem.variantId}-${index}`}
-                  className="space-y-4 rounded-xl border border-border bg-surface p-5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="text-sm text-text-secondary">
-                        معرّف المتغير
-                      </p>
+              {packageUnitsQuery.isError && (
+                <p role="alert" className="text-sm text-danger">
+                  تعذّر تحميل تفاصيل الوحدات؛ حاول تحديث الصفحة.
+                </p>
+              )}
+              {item.items.map((packageItem, index) => {
+                const unit = packageUnitsById.get(packageItem.unitId)
+                const unitName =
+                  unit?.title?.trim() ||
+                  [unit?.product?.name, unit?.variant?.name]
+                    .filter(Boolean)
+                    .join(' — ') ||
+                  'وحدة محفوظة ضمن هذه الباقة'
+
+                return (
+                  <article
+                    key={packageItem.id ?? `${packageItem.unitId}-${index}`}
+                    className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface p-5"
+                  >
+                    <p className="font-medium text-text-primary">{unitName}</p>
+                    {unit?.rentalPrice && (
                       <p
                         dir="ltr"
-                        className="mt-1 break-all text-start font-mono text-sm text-text-primary"
+                        className="shrink-0 font-semibold text-text-secondary"
                       >
-                        {packageItem.variantId}
+                        {unit.rentalPrice} SYP
                       </p>
-                    </div>
-                    <span className="rounded-full bg-surface-muted px-3 py-1 text-sm font-medium text-text-primary">
-                      الكمية: {packageItem.quantity}
-                    </span>
-                  </div>
-
-                  {packageItem.minimumCondition && (
-                    <div>
-                      <p className="text-sm text-text-secondary">
-                        أقل حالة مقبولة
-                      </p>
-                      <p className="mt-1 font-medium text-text-primary">
-                        {conditionLabels[packageItem.minimumCondition]}
-                      </p>
-                    </div>
-                  )}
-
-                  {packageItem.specifications &&
-                    Object.keys(packageItem.specifications).length > 0 && (
-                      <div>
-                        <p className="mb-2 text-sm text-text-secondary">
-                          المواصفات
-                        </p>
-                        <pre
-                          dir="ltr"
-                          className="overflow-x-auto rounded-lg bg-surface-muted p-3 text-left text-xs text-text-primary"
-                        >
-                          {JSON.stringify(
-                            packageItem.specifications,
-                            null,
-                            2,
-                          )}
-                        </pre>
-                      </div>
                     )}
-                </article>
-              ))}
+                  </article>
+                )
+              })}
             </div>
           </div>
         </>
       )}
 
-      <PackageFormModal
-        isOpen={isEditOpen}
-        initialValues={
-          item
-            ? {
-                name: item.name,
-                description: item.description,
-                supportsTechnician: item.supportsTechnician,
-                technicianFee: item.technicianFee,
-                items: item.items.map(
-                  ({ variantId, quantity, minimumCondition, specifications }) => ({
-                    variantId,
-                    quantity,
-                    minimumCondition,
-                    specifications,
-                  }),
-                ),
-              }
-            : undefined
-        }
-        isSubmitting={updatePackage.isPending}
-        errorMessage={
-          updatePackage.error
-            ? getErrorMessage(updatePackage.error)
-            : undefined
-        }
-        onClose={closeEditModal}
-        onSubmit={handleUpdate}
-      />
+      {isEditOpen && (
+        <PackageFormModal
+          isOpen={isEditOpen}
+          initialValues={
+            item
+              ? {
+                  name: item.name,
+                  description: item.description,
+                  items: item.items.map((packageItem) => ({
+                    variantId: packageItem.variantId,
+                    quantity: packageItem.quantity,
+                  })),
+                }
+              : undefined
+          }
+          isSubmitting={updatePackage.isPending}
+          errorMessage={
+            updatePackage.error
+              ? getErrorMessage(updatePackage.error)
+              : undefined
+          }
+          onClose={closeEditModal}
+          onSubmit={handleUpdate}
+        />
+      )}
 
-      <Modal
-        isOpen={isDeleteOpen}
-        title="تأكيد حذف الباقة"
-        onClose={closeDeleteModal}
-      >
-        <div className="space-y-5">
-          <p className="text-text-secondary">
-            هل تريد حذف{' '}
-            <span className="font-semibold text-text-primary">{item?.name}</span>؟
-            سيُحذف من البيانات التجريبية المحلية فقط، ولن يؤثر ذلك على الخادم.
-          </p>
-
-          {deletePackage.error && (
-            <p
-              role="alert"
-              className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
-            >
-              {getErrorMessage(deletePackage.error)}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-3 border-t border-border pt-5">
-            <button
-              type="button"
-              onClick={closeDeleteModal}
-              disabled={deletePackage.isPending}
-              className="rounded-lg border border-border px-4 py-2.5 font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={deletePackage.isPending}
-              className="rounded-lg bg-danger px-4 py-2.5 font-semibold text-white transition hover:bg-danger/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {deletePackage.isPending
-                ? 'جارٍ الحذف...'
-                : 'حذف من البيانات التجريبية'}
-            </button>
-          </div>
-        </div>
-      </Modal>
     </section>
   )
 }

@@ -2,10 +2,7 @@ import { ApiError, apiClient, unwrapSuccess } from '@/shared/api/client'
 import type { PageMeta, SuccessEnvelope } from '@/shared/types/api'
 import type {
   DeliveryTask,
-  DeliveryTaskCreate,
   DeliveryTaskListPayload,
-  DeliveryTaskStatus,
-  DeliveryTaskType,
   Employee,
   EmployeeInput,
   EmployeeListPayload,
@@ -23,12 +20,10 @@ const employeeAccountsPath = '/admin/employee-accounts'
 
 export const operationsApi = {
   async listDeliveryTasks(
-    status?: DeliveryTaskStatus,
-    taskType?: DeliveryTaskType,
   ): Promise<{ data: DeliveryTask[] }> {
     const response = await apiClient.get<
       SuccessEnvelope<DeliveryTaskListPayload>
-    >('/admin/delivery/tasks', { params: { status, taskType } })
+    >('/admin/delivery/tasks')
     const { items } = response.data.data
     if (!Array.isArray(items)) {
       throw new ApiError('The delivery task list response must contain an items array.', {
@@ -37,17 +32,6 @@ export const operationsApi = {
     }
 
     return { data: items }
-  },
-
-  async createDeliveryTask(
-    input: DeliveryTaskCreate,
-  ): Promise<DeliveryTask> {
-    const response = await apiClient.post<SuccessEnvelope<DeliveryTask>>(
-      '/admin/delivery/tasks',
-      input,
-      { headers: { 'Content-Type': 'application/json' } },
-    )
-    return unwrapSuccess(response)
   },
 
   async assignOrderTasks(

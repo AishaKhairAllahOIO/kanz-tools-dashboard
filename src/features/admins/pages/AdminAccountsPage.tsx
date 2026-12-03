@@ -1,5 +1,7 @@
-import { useState } from "react";
-import { Pencil, Plus, Power, Trash2 } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { ChevronDown, ChevronUp, CircleCheck, Pencil, Plus, PowerOff, Trash2 } from "lucide-react";
+import CursorPagination from "@/components/ui/CursorPagination";
+import IconButton from "@/components/ui/IconButton";
 import type { DataTableColumn } from "@/components/ui/DataTable";
 import DataTable from "@/components/ui/DataTable";
 import Modal from "@/components/ui/Modal";
@@ -51,34 +53,42 @@ export default function AdminAccountsPage() {
   const [editingAdminId, setEditingAdminId] = useState<string | null>(null);
   const [adminToDelete, setAdminToDelete] = useState<AdminAccount | null>(null);
   const [notice, setNotice] = useState("");
+  const [isDeletedSectionOpen, setIsDeletedSectionOpen] = useState(false);
   const adminDetailsQuery = useAdminAccount(editingAdminId);
 
-  const closeForm = () => {
+  const allAdmins = adminsQuery.data?.data ?? [];
+  const activeAdmins = useMemo(() => allAdmins.filter((a) => a.status !== "DELETED"), [allAdmins]);
+  const deletedAdmins = useMemo(() => allAdmins.filter((a) => a.status === "DELETED"), [allAdmins]);
+
+  const closeForm = useCallback(() => {
     if (createAdmin.isPending || updateAdmin.isPending) return;
 
     setIsFormOpen(false);
     setEditingAdminId(null);
     createAdmin.reset();
     updateAdmin.reset();
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createAdmin.isPending, createAdmin.reset, updateAdmin.isPending, updateAdmin.reset]);
 
-  const openCreateForm = () => {
+  const openCreateForm = useCallback(() => {
     createAdmin.reset();
     updateAdmin.reset();
     setNotice("");
     setEditingAdminId(null);
     setIsFormOpen(true);
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createAdmin.reset, updateAdmin.reset]);
 
-  const openEditForm = (admin: AdminAccount) => {
+  const openEditForm = useCallback((admin: AdminAccount) => {
     createAdmin.reset();
     updateAdmin.reset();
     setNotice("");
     setEditingAdminId(admin.id);
     setIsFormOpen(true);
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createAdmin.reset, updateAdmin.reset]);
 
-  const handleFormSubmit = (submission: AdminAccountFormSubmission) => {
+  const handleFormSubmit = useCallback((submission: AdminAccountFormSubmission) => {
     if (submission.mode === "create") {
       createAdmin.mutate(submission.input, {
         onSuccess: () => {
@@ -103,16 +113,18 @@ export default function AdminAccountsPage() {
         },
       },
     );
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingAdminId, createAdmin.mutate, createAdmin.reset, updateAdmin.mutate, updateAdmin.reset]);
 
-  const closeDeleteModal = () => {
+  const closeDeleteModal = useCallback(() => {
     if (deleteAdmin.isPending) return;
 
     setAdminToDelete(null);
     deleteAdmin.reset();
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deleteAdmin.isPending, deleteAdmin.reset]);
 
-  const handleDelete = () => {
+  const handleDelete = useCallback(() => {
     if (!adminToDelete) return;
 
     deleteAdmin.mutate(adminToDelete.id, {
@@ -122,17 +134,19 @@ export default function AdminAccountsPage() {
         setNotice("تم حذف حساب المشرف وإبطال جلساته.");
       },
     });
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adminToDelete, deleteAdmin.mutate, deleteAdmin.reset]);
 
-  const handleStatusChange = (admin: AdminAccount) => {
+  const handleStatusChange = useCallback((admin: AdminAccount) => {
     if (admin.status === "DELETED") return;
 
     const status = admin.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
     setNotice("");
     setAdminStatus.mutate({ adminId: admin.id, status });
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setAdminStatus.mutate]);
 
-  const columns: DataTableColumn<AdminAccount>[] = [
+  const columns: DataTableColumn<AdminAccount>[] = useMemo(() => [
     {
       key: "name",
       header: "الاسم الكامل",
@@ -142,7 +156,7 @@ export default function AdminAccountsPage() {
       key: "phone",
       header: "رقم الهاتف",
       render: (admin) => (
-        <span dir="ltr" className="inline-block text-start text-text-secondary">
+        <span dir="ltr" className="inline-block text-text-secondary">
           {admin.phone}
         </span>
       ),
@@ -155,16 +169,10 @@ export default function AdminAccountsPage() {
           className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
             admin.status === "ACTIVE"
               ? "bg-success-soft text-success"
-              : admin.status === "SUSPENDED"
-                ? "bg-warning-soft text-warning"
-                : "bg-danger-soft text-danger"
+              : "bg-warning-soft text-warning"
           }`}
         >
-          {admin.status === "ACTIVE"
-            ? "نشط"
-            : admin.status === "SUSPENDED"
-              ? "موقوف"
-              : "محذوف"}
+          {admin.status === "ACTIVE" ? "نشط" : "موقوف"}
         </span>
       ),
     },
@@ -173,49 +181,72 @@ export default function AdminAccountsPage() {
       header: "الإجراءات",
       className: "whitespace-nowrap",
       render: (admin) => (
-        <div className="flex items-center gap-1">
-          <button
+        <div className="flex items-center justify-center gap-1">
+          <IconButton
             type="button"
             onClick={() => openEditForm(admin)}
-            aria-label={`تعديل ${admin.fullName}`}
+            ariaLabel={`تعديل ${admin.fullName}`}
             title="تعديل"
-            className="rounded-lg p-2 text-text-secondary transition hover:bg-surface-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <Pencil size={17} aria-hidden="true" />
-          </button>
-          <button
+            variant="edit"
+            icon={<Pencil size={17} aria-hidden="true" />}
+          />
+          <IconButton
             type="button"
             onClick={() => {
               deleteAdmin.reset();
               setAdminToDelete(admin);
             }}
-            aria-label={`حذف ${admin.fullName}`}
+            ariaLabel={`حذف ${admin.fullName}`}
             title="حذف"
-            className="rounded-lg p-2 text-text-secondary transition hover:bg-danger-soft hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
-          >
-            <Trash2 size={17} aria-hidden="true" />
-          </button>
-          {admin.status !== "DELETED" && (
-            <button
-              type="button"
-              onClick={() => handleStatusChange(admin)}
-              disabled={setAdminStatus.isPending}
-              aria-label={
-                admin.status === "ACTIVE"
-                  ? `إيقاف ${admin.fullName}`
-                  : `تفعيل ${admin.fullName}`
-              }
-              title={admin.status === "ACTIVE" ? "إيقاف" : "تفعيل"}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-text-secondary transition hover:bg-surface-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Power size={16} aria-hidden="true" />
-              {admin.status === "ACTIVE" ? "إيقاف" : "تفعيل"}
-            </button>
-          )}
+            variant="danger"
+            icon={<Trash2 size={17} aria-hidden="true" />}
+          />
+          <IconButton
+            type="button"
+            onClick={() => handleStatusChange(admin)}
+            disabled={setAdminStatus.isPending}
+            ariaLabel={
+              admin.status === "ACTIVE"
+                ? `إيقاف ${admin.fullName}`
+                : `تفعيل ${admin.fullName}`
+            }
+            title={admin.status === "ACTIVE" ? "إيقاف" : "تفعيل"}
+            variant={admin.status === "ACTIVE" ? "danger" : "accept"}
+            icon={
+              admin.status === "ACTIVE"
+                ? <PowerOff size={17} aria-hidden="true" />
+                : <CircleCheck size={17} aria-hidden="true" />
+            }
+          />
         </div>
       ),
     },
-  ];
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [openEditForm, handleStatusChange, deleteAdmin.reset, setAdminToDelete, setAdminStatus.isPending]);
+
+  const deletedColumns: DataTableColumn<AdminAccount>[] = useMemo(() => [
+    {
+      key: "name",
+      header: "الاسم الكامل",
+      render: (admin) => <span className="font-medium">{admin.fullName}</span>,
+    },
+    {
+      key: "phone",
+      header: "رقم الهاتف",
+      render: (admin) => (
+        <span dir="ltr" className="inline-block text-text-secondary">
+          {admin.phone}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      header: "الإجراءات",
+      render: () => <span className="text-text-secondary">—</span>,
+    },
+  ], []);
+
+  const getAdminRowKey = useCallback((admin: AdminAccount) => admin.id, []);
 
   if (
     adminsQuery.error instanceof ApiError &&
@@ -296,108 +327,132 @@ export default function AdminAccountsPage() {
 
       <DataTable
         columns={columns}
-        rows={adminsQuery.data?.data ?? []}
-        getRowKey={(admin) => admin.id}
+        rows={activeAdmins}
+        getRowKey={getAdminRowKey}
         isLoading={adminsQuery.isLoading}
         emptyMessage="لا توجد حسابات مشرفين لعرضها."
       />
 
-      {adminsQuery.data?.meta && (
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-text-secondary">
-            الصفحة {cursorStack.length}
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setCursorStack((current) => current.slice(0, -1))}
-              disabled={cursorStack.length <= 1 || adminsQuery.isFetching}
-              className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              السابق
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const nextCursor = adminsQuery.data?.meta?.nextCursor;
-                if (nextCursor) {
-                  setCursorStack((current) => [...current, nextCursor]);
-                }
-              }}
-              disabled={
-                !adminsQuery.data.meta.hasMore || adminsQuery.isFetching
-              }
-              className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              التالي
-            </button>
-          </div>
+      <CursorPagination
+        currentPage={cursorStack.length}
+        hasPreviousPage={cursorStack.length > 1}
+        hasNextPage={Boolean(
+          adminsQuery.data?.meta?.hasMore &&
+            adminsQuery.data.meta.nextCursor,
+        )}
+        isLoading={adminsQuery.isFetching}
+        onPreviousPage={() =>
+          setCursorStack((current) => current.slice(0, -1))
+        }
+        onNextPage={() => {
+          const nextCursor = adminsQuery.data?.meta?.nextCursor;
+          if (nextCursor) {
+            setCursorStack((current) => [...current, nextCursor]);
+          }
+        }}
+      />
+
+      {deletedAdmins.length > 0 && (
+        <div className="rounded-2xl border border-border bg-surface shadow-lg shadow-black/5 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setIsDeletedSectionOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-text-secondary transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+            aria-expanded={isDeletedSectionOpen}
+          >
+            <span className="flex items-center gap-2">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-danger-soft text-xs font-bold text-danger">
+                {deletedAdmins.length}
+              </span>
+              الحسابات المحذوفة
+            </span>
+            {isDeletedSectionOpen
+              ? <ChevronUp size={16} aria-hidden="true" />
+              : <ChevronDown size={16} aria-hidden="true" />
+            }
+          </button>
+
+          {isDeletedSectionOpen && (
+            <div className="border-t border-border">
+              <DataTable
+                columns={deletedColumns}
+                rows={deletedAdmins}
+                getRowKey={getAdminRowKey}
+                isLoading={false}
+                emptyMessage=""
+              />
+            </div>
+          )}
         </div>
       )}
 
-      <AdminAccountFormModal
-        isOpen={isFormOpen}
-        mode={editingAdminId ? "edit" : "create"}
-        admin={adminDetailsQuery.data}
-        isLoadingAdmin={Boolean(editingAdminId) && adminDetailsQuery.isLoading}
-        loadErrorMessage={
-          adminDetailsQuery.error
-            ? getErrorMessage(adminDetailsQuery.error)
-            : undefined
-        }
-        isSubmitting={createAdmin.isPending || updateAdmin.isPending}
-        errorMessage={
-          createAdmin.error
-            ? getErrorMessage(createAdmin.error)
-            : updateAdmin.error
-              ? getErrorMessage(updateAdmin.error)
+      {isFormOpen && (
+        <AdminAccountFormModal
+          isOpen={isFormOpen}
+          mode={editingAdminId ? "edit" : "create"}
+          admin={adminDetailsQuery.data}
+          isLoadingAdmin={Boolean(editingAdminId) && adminDetailsQuery.isLoading}
+          loadErrorMessage={
+            adminDetailsQuery.error
+              ? getErrorMessage(adminDetailsQuery.error)
               : undefined
-        }
-        onClose={closeForm}
-        onSubmit={handleFormSubmit}
-      />
+          }
+          isSubmitting={createAdmin.isPending || updateAdmin.isPending}
+          errorMessage={
+            createAdmin.error
+              ? getErrorMessage(createAdmin.error)
+              : updateAdmin.error
+                ? getErrorMessage(updateAdmin.error)
+                : undefined
+          }
+          onClose={closeForm}
+          onSubmit={handleFormSubmit}
+        />
+      )}
 
-      <Modal
-        isOpen={Boolean(adminToDelete)}
-        title="تأكيد حذف المشرف"
-        onClose={closeDeleteModal}
-      >
-        <div className="space-y-5">
-          <p className="text-text-secondary">
-            هل تريد حذف حساب{" "}
-            <span className="font-semibold text-text-primary">
-              {adminToDelete?.fullName}
-            </span>
-            ؟ سيُحذف الحساب حذفًا غير نهائيًا، وستُبطل جلساته.
-          </p>
-          {deleteAdmin.error && (
-            <p
-              role="alert"
-              className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
-            >
-              {getErrorMessage(deleteAdmin.error)}
+      {Boolean(adminToDelete) && (
+        <Modal
+          isOpen={Boolean(adminToDelete)}
+          title="تأكيد حذف المشرف"
+          onClose={closeDeleteModal}
+        >
+          <div className="space-y-5">
+            <p className="text-text-secondary">
+              هل تريد حذف حساب{" "}
+              <span className="font-semibold text-text-primary">
+                {adminToDelete?.fullName}
+              </span>
+              ؟ سيُحذف الحساب حذفًا غير نهائيًا، وستُبطل جلساته.
             </p>
-          )}
-          <div className="flex justify-end gap-3 border-t border-border pt-5">
-            <button
-              type="button"
-              onClick={closeDeleteModal}
-              disabled={deleteAdmin.isPending}
-              className="rounded-lg border border-border px-4 py-2.5 font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={deleteAdmin.isPending}
-              className="rounded-lg bg-danger px-4 py-2.5 font-semibold text-white transition hover:bg-danger/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {deleteAdmin.isPending ? "جارٍ الحذف..." : "حذف المشرف"}
-            </button>
+            {deleteAdmin.error && (
+              <p
+                role="alert"
+                className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
+              >
+                {getErrorMessage(deleteAdmin.error)}
+              </p>
+            )}
+            <div className="flex justify-end gap-3 border-t border-border pt-5">
+              <button
+                type="button"
+                onClick={closeDeleteModal}
+                disabled={deleteAdmin.isPending}
+                className="rounded-lg border border-border px-4 py-2.5 font-medium text-text-primary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleteAdmin.isPending}
+                className="rounded-lg bg-danger px-4 py-2.5 font-semibold text-white transition hover:bg-danger/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deleteAdmin.isPending ? "جارٍ الحذف..." : "حذف المشرف"}
+              </button>
+            </div>
           </div>
-        </div>
-      </Modal>
+        </Modal>
+      )}
     </section>
   );
 }

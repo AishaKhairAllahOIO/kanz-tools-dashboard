@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Modal from '@/components/ui/Modal'
 import type {
   Employee,
@@ -174,9 +175,11 @@ export default function EmployeeFormModal({
       onClose={onClose}
     >
       {isEdit && isLoadingEmployee ? (
-        <p role="status" className="py-6 text-center text-text-secondary">
-          جارٍ تحميل بيانات الموظف...
-        </p>
+        <LoadingSpinner
+          label="جارٍ تحميل بيانات الموظف..."
+          size="small"
+          className="min-h-32"
+        />
       ) : isEdit && loadErrorMessage ? (
         <div className="space-y-4">
           <p

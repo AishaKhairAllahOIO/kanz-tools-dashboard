@@ -1,9 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { operationsApi } from '@/features/operations/api/operationsApi'
 import type {
-  DeliveryTaskCreate,
-  DeliveryTaskStatus,
-  DeliveryTaskType,
   EmployeeInput,
   EmployeeStatusUpdate,
   EmployeeUpdate,
@@ -11,11 +8,7 @@ import type {
 } from '@/features/operations/types'
 
 export const operationsKeys = {
-  tasks: (
-    status?: DeliveryTaskStatus,
-    taskType?: DeliveryTaskType,
-  ) =>
-    ['operations', 'deliveryTasks', { status, taskType }] as const,
+  tasks: ['operations', 'deliveryTasks'] as const,
   employees: (cursor: string | null = null, pageSize = 25) =>
     ['operations', 'employees', 'cursor-response-v1', { cursor, pageSize }] as const,
   employee: (employeeId: string) =>
@@ -30,26 +23,10 @@ export const operationsKeys = {
     ['operations', 'conditionReports', reportId] as const,
 }
 
-export function useDeliveryTasks(
-  status?: DeliveryTaskStatus,
-  taskType?: DeliveryTaskType,
-) {
+export function useDeliveryTasks() {
   return useQuery({
-    queryKey: operationsKeys.tasks(status, taskType),
-    queryFn: () => operationsApi.listDeliveryTasks(status, taskType),
-  })
-}
-
-export function useCreateDeliveryTask() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: DeliveryTaskCreate) =>
-      operationsApi.createDeliveryTask(input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['operations', 'deliveryTasks'],
-      })
-    },
+    queryKey: operationsKeys.tasks,
+    queryFn: () => operationsApi.listDeliveryTasks(),
   })
 }
 

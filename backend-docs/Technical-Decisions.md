@@ -184,10 +184,9 @@ The system must preserve the original ownership/source of every unit.
 
 ## 4.3 Package allocation
 
-- Curated package allocation selects the lowest rental price among eligible approved and available units.
-- Equal prices are broken by the earliest approval time.
-- v1 has no minimum-condition rule.
-- The Company is responsible for allocation.
+- Curated packages contain specific physical unit IDs selected by Admin; the system does not substitute units by price.
+- The server verifies that every selected unit is approved and available for the requested period.
+- The Company is responsible for maintaining the selected units in each package.
 - Providers cannot allocate their products to individual Clients.
 
 ## 4.4 Cart

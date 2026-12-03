@@ -2,8 +2,8 @@ import logo from "@/assets/logo.svg";
 
 export default function Logo() {
   return (
-    <div className="padding-10 bg-[#fbfdff] rounded-xl h-11 w-11 flex items-center justify-center">
-      <img src={logo} alt="Logo" className="h-10 w-10" />
+    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#fbfdff]">
+      <img src={logo} alt="شعار كنز تولز" className="h-10 w-10" />
     </div>
   );
 }

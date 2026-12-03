@@ -11,13 +11,6 @@ export type DeliveryTaskStatus =
   | 'COMPLETED'
   | 'CANCELLED'
 
-export interface DeliveryTaskCreate {
-  orderItemId: string
-  taskType: DeliveryTaskType
-  scheduledAt?: string
-  notes?: string
-}
-
 export interface DeliveryTask {
   id: string
   orderId: string

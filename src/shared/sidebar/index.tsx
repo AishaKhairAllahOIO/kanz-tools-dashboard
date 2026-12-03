@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Dialog, DialogBackdrop, DialogPanel, TransitionChild } from '@headlessui/react';
 import { Menu } from 'lucide-react';
+import Logo from '@/components/logo/Logo';
 import { SidebarContent } from "./SidebarContent";
 
 interface SidebarProps {
@@ -14,7 +15,12 @@ export default function Sidebar({ onLogout }: SidebarProps) {
     <>
       {/* هيدر خفيف للموبايل والتابلت فقط */}
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-surface px-4 lg:hidden">
-        <span className="text-base font-bold text-text-primary">كنز تولز</span>
+        <div className="flex items-center gap-2.5">
+          <Logo />
+          <span className="text-base font-bold text-text-primary">
+            كنز تولز
+          </span>
+        </div>
 
         <button
           type="button"
