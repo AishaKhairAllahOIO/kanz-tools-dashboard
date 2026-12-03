@@ -47,34 +47,17 @@ export interface ProviderUnit {
   media: CatalogMedia[]
 }
 
+export interface UnitReviewCursorMeta {
+  nextCursor: string | null
+  hasMore: boolean
+}
+
+export interface UnitReviewListResponse {
+  data: ProviderUnit[]
+  meta?: UnitReviewCursorMeta
+}
+
 export interface UnitReviewDecision {
-  decision: 'APPROVE' | 'REJECT' | 'REQUIRE_VERIFICATION'
+  status: 'APPROVED' | 'REJECTED'
   rejectionReason?: string
-  notes?: string
-}
-
-export type PlatformRole =
-  | 'CLIENT'
-  | 'PROVIDER'
-  | 'ADMIN'
-  | 'EMPLOYEE'
-
-export interface PlatformUser {
-  id: string
-  fullName: string
-  phone: string
-  isPhoneVerified: boolean
-  accountStatus: 'ACTIVE' | 'SUSPENDED'
-  roles?: PlatformRole[]
-  providerProfile: {
-    id: string
-    displayName: string
-    status: 'ACTIVE' | 'INACTIVE'
-  } | null
-  createdAt?: string
-}
-
-export interface AdminUserUpdate {
-  accountStatus?: 'ACTIVE' | 'SUSPENDED'
-  roles?: PlatformRole[]
 }

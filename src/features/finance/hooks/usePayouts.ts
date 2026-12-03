@@ -1,30 +1,44 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { financeApi } from '@/features/finance/api/financeApi'
-import type { PayoutAdminStatus } from '@/features/finance/types'
+import type { PayoutConfirmationInput } from '@/features/finance/types'
 
 export const payoutKeys = {
   all: ['finance', 'payouts'] as const,
-  list: (page = 1, perPage = 20) =>
-    [...payoutKeys.all, { page, perPage }] as const,
+  list: (cursor: string | null = null, pageSize = 25) =>
+    [...payoutKeys.all, { cursor, pageSize }] as const,
 }
 
-export function usePayouts(page = 1, perPage = 20) {
+export function usePayouts(cursor: string | null = null, pageSize = 25) {
   return useQuery({
-    queryKey: payoutKeys.list(page, perPage),
-    queryFn: () => financeApi.listPayouts(page, perPage),
+    queryKey: payoutKeys.list(cursor, pageSize),
+    queryFn: () => financeApi.listPayouts(cursor, pageSize),
   })
 }
 
-export function useUpdatePayoutStatus() {
+export function useApprovePayout() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payoutId: string) => financeApi.approvePayout(payoutId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: payoutKeys.all,
+      })
+    },
+  })
+}
+
+export function useConfirmPayout() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
       payoutId,
-      status,
+      input,
+      idempotencyKey,
     }: {
       payoutId: string
-      status: PayoutAdminStatus
-    }) => financeApi.updatePayoutStatus(payoutId, status),
+      input: PayoutConfirmationInput
+      idempotencyKey: string
+    }) => financeApi.confirmPayout(payoutId, input, idempotencyKey),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: payoutKeys.all,

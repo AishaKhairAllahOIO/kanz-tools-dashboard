@@ -5,22 +5,21 @@ import type {
   DeliveryTaskStatus,
   DeliveryTaskType,
   EmployeeInput,
+  EmployeeStatusUpdate,
+  EmployeeUpdate,
+  OrderTaskAssignmentType,
 } from '@/features/operations/types'
 
 export const operationsKeys = {
   tasks: (
     status?: DeliveryTaskStatus,
     taskType?: DeliveryTaskType,
-    page = 1,
-    perPage = 20,
   ) =>
-    [
-      'operations',
-      'deliveryTasks',
-      { status, taskType, page, perPage },
-    ] as const,
-  employees: (page = 1, perPage = 20) =>
-    ['operations', 'employees', { page, perPage }] as const,
+    ['operations', 'deliveryTasks', { status, taskType }] as const,
+  employees: (cursor: string | null = null, pageSize = 25) =>
+    ['operations', 'employees', 'cursor-response-v1', { cursor, pageSize }] as const,
+  employee: (employeeId: string) =>
+    ['operations', 'employees', employeeId] as const,
   technicians: (isActive = true, page = 1, perPage = 20) =>
     [
       'operations',
@@ -34,18 +33,10 @@ export const operationsKeys = {
 export function useDeliveryTasks(
   status?: DeliveryTaskStatus,
   taskType?: DeliveryTaskType,
-  page = 1,
-  perPage = 20,
 ) {
   return useQuery({
-    queryKey: operationsKeys.tasks(status, taskType, page, perPage),
-    queryFn: () =>
-      operationsApi.listDeliveryTasks(
-        status,
-        taskType,
-        page,
-        perPage,
-      ),
+    queryKey: operationsKeys.tasks(status, taskType),
+    queryFn: () => operationsApi.listDeliveryTasks(status, taskType),
   })
 }
 
@@ -66,12 +57,14 @@ export function useAssignDeliveryTask() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
-      taskId,
+      orderId,
       employeeId,
+      assignmentType,
     }: {
-      taskId: string
+      orderId: string
       employeeId: string
-    }) => operationsApi.assignDeliveryTask(taskId, employeeId),
+      assignmentType: OrderTaskAssignmentType
+    }) => operationsApi.assignOrderTasks(orderId, employeeId, assignmentType),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['operations', 'deliveryTasks'],
@@ -80,10 +73,18 @@ export function useAssignDeliveryTask() {
   })
 }
 
-export function useEmployees(page = 1, perPage = 20) {
+export function useEmployees(cursor: string | null = null, pageSize = 25) {
   return useQuery({
-    queryKey: operationsKeys.employees(page, perPage),
-    queryFn: () => operationsApi.listEmployees(page, perPage),
+    queryKey: operationsKeys.employees(cursor, pageSize),
+    queryFn: () => operationsApi.listEmployees(cursor, pageSize),
+  })
+}
+
+export function useEmployee(employeeId: string | null) {
+  return useQuery({
+    queryKey: operationsKeys.employee(employeeId ?? ''),
+    queryFn: () => operationsApi.getEmployee(employeeId ?? ''),
+    enabled: Boolean(employeeId),
   })
 }
 
@@ -108,11 +109,52 @@ export function useUpdateEmployee() {
       input,
     }: {
       employeeId: string
-      input: EmployeeInput
+      input: EmployeeUpdate
     }) => operationsApi.updateEmployee(employeeId, input),
-    onSuccess: () => {
+    onSuccess: (_employee, { employeeId }) => {
       void queryClient.invalidateQueries({
         queryKey: ['operations', 'employees'],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: operationsKeys.employee(employeeId),
+      })
+    },
+  })
+}
+
+export function useDeleteEmployee() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (employeeId: string) =>
+      operationsApi.deleteEmployee(employeeId),
+    onSuccess: (_result, employeeId) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['operations', 'employees'],
+      })
+      queryClient.removeQueries({
+        queryKey: operationsKeys.employee(employeeId),
+        exact: true,
+      })
+    },
+  })
+}
+
+export function useSetEmployeeStatus() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      employeeId,
+      status,
+    }: {
+      employeeId: string
+      status: EmployeeStatusUpdate
+    }) => operationsApi.setEmployeeStatus(employeeId, status),
+    onSuccess: (_result, { employeeId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['operations', 'employees'],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: operationsKeys.employee(employeeId),
       })
     },
   })

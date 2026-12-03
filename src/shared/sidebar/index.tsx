@@ -3,7 +3,11 @@ import { Dialog, DialogBackdrop, DialogPanel, TransitionChild } from '@headlessu
 import { Menu } from 'lucide-react';
 import { SidebarContent } from "./SidebarContent";
 
-export default function Sidebar() {
+interface SidebarProps {
+  onLogout?: () => void;
+}
+
+export default function Sidebar({ onLogout }: SidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -40,7 +44,10 @@ export default function Sidebar() {
               transition
               className="w-72 max-w-[82vw] h-full transition-transform duration-200 ease-out data-closed:translate-x-full"
             >
-              <SidebarContent onCloseMobile={() => setMobileOpen(false)} />
+              <SidebarContent
+                onCloseMobile={() => setMobileOpen(false)}
+                onLogout={onLogout}
+              />
             </DialogPanel>
           </TransitionChild>
         </div>
@@ -48,7 +55,9 @@ export default function Sidebar() {
 
       {/* Sidebar ثابت على الديسكتوب */}
       <aside className="hidden lg:block lg:w-64 lg:shrink-0">
-        <SidebarContent />
+        <SidebarContent
+          onLogout={onLogout}
+        />
       </aside>
     </>
   );

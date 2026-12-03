@@ -3,9 +3,17 @@ import axios, {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from 'axios'
-import type { ErrorEnvelope, SuccessEnvelope } from '@/shared/types/api'
+import {
+  clearStoredAuthSession,
+  getStoredRefreshToken,
+  saveAuthSession,
+} from '@/shared/auth/sessionStorage'
+import type {
+  AuthSession,
+  ErrorEnvelope,
+  SuccessEnvelope,
+} from '@/shared/types/api'
 
-const AUTH_TOKEN_STORAGE_KEY = 'kanz_token'
 const configuredTimeout = Number(import.meta.env.VITE_API_TIMEOUT)
 const requestTimeout =
   Number.isFinite(configuredTimeout) && configuredTimeout > 0
@@ -47,8 +55,22 @@ export const apiClient = axios.create({
   },
 })
 
+declare module 'axios' {
+  interface InternalAxiosRequestConfig {
+    _authRetry?: boolean
+  }
+}
+
+let refreshRequest: Promise<AuthSession> | null = null
+
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const token = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)
+  if (!import.meta.env.VITE_API_URL) {
+    return Promise.reject(
+      new ApiError('VITE_API_URL must be configured before making API requests'),
+    )
+  }
+
+  const token = localStorage.getItem('kanz_token')
 
   if (token) {
     config.headers.set('Authorization', `Bearer ${token}`)
@@ -61,8 +83,55 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => response,
-  (error: AxiosError<ErrorEnvelope>) => {
+  async (error: AxiosError<ErrorEnvelope>) => {
     const status = error.response?.status
+    const request = error.config
+    const requestPath = request?.url ?? ''
+    const isAuthRequest =
+      /\/auth\/(?:login|refresh-token|logout|forgot-password(?:\/verify-otp)?|resend-otp|reset-password|verify-otp)\/?$/.test(
+        requestPath,
+      )
+
+    if (status === 401 && request && !isAuthRequest && !request._authRetry) {
+      const latestAccessToken = localStorage.getItem('kanz_token')
+      if (
+        latestAccessToken &&
+        request.headers.get('Authorization') !== `Bearer ${latestAccessToken}`
+      ) {
+        request._authRetry = true
+        request.headers.set('Authorization', `Bearer ${latestAccessToken}`)
+        return apiClient(request)
+      }
+
+      const refreshToken = getStoredRefreshToken()
+
+      if (refreshToken) {
+        request._authRetry = true
+
+        try {
+          refreshRequest ??= apiClient
+            .post<SuccessEnvelope<AuthSession>>('/auth/refresh-token', { refreshToken })
+            .then(({ data }) => data.data)
+            .finally(() => {
+              refreshRequest = null
+            })
+
+          const session = await refreshRequest
+          saveAuthSession(session)
+          request.headers.set('Authorization', `Bearer ${session.accessToken}`)
+          return apiClient(request)
+        } catch (refreshError) {
+          if (refreshError instanceof ApiError && refreshError.status === 401) {
+            clearStoredAuthSession()
+            window.dispatchEvent(new CustomEvent('kanz:unauthorized'))
+          }
+        }
+      } else if (localStorage.getItem('kanz_token')) {
+        clearStoredAuthSession()
+        window.dispatchEvent(new CustomEvent('kanz:unauthorized'))
+      }
+    }
+
     const envelope = error.response?.data
     const apiError = new ApiError(
       envelope?.error.message ?? error.message ?? 'An unexpected API error occurred',
@@ -74,11 +143,6 @@ apiClient.interceptors.response.use(
         requestId: envelope?.error.requestId,
       },
     )
-
-    if (status === 401) {
-      localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY)
-      window.dispatchEvent(new CustomEvent('kanz:unauthorized'))
-    }
 
     return Promise.reject(apiError)
   },

@@ -1,44 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { marketplaceApi } from '@/features/marketplace/api/marketplaceApi'
-import type {
-  ApprovalStatus,
-  UnitReviewDecision,
-} from '@/features/marketplace/types'
+import type { UnitReviewDecision } from '@/features/marketplace/types'
 
 export const physicalUnitKeys = {
   all: ['marketplace', 'physicalUnits'] as const,
-  list: (
-    approvalStatus?: ApprovalStatus,
-    providerId?: string,
-    page = 1,
-    perPage = 20,
-  ) =>
-    [
-      ...physicalUnitKeys.all,
-      { approvalStatus, providerId, page, perPage },
-    ] as const,
+  list: (cursor: string | null = null, pageSize = 25) =>
+    [...physicalUnitKeys.all, { cursor, pageSize }] as const,
 }
 
 export function usePhysicalUnits(
-  approvalStatus?: ApprovalStatus,
-  providerId?: string,
-  page = 1,
-  perPage = 20,
+  cursor: string | null = null,
+  pageSize = 25,
 ) {
   return useQuery({
-    queryKey: physicalUnitKeys.list(
-      approvalStatus,
-      providerId,
-      page,
-      perPage,
-    ),
-    queryFn: () =>
-      marketplaceApi.listUnits(
-        approvalStatus,
-        providerId,
-        page,
-        perPage,
-      ),
+    queryKey: physicalUnitKeys.list(cursor, pageSize),
+    queryFn: () => marketplaceApi.listUnits(cursor, pageSize),
   })
 }
 

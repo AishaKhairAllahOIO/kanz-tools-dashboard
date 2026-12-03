@@ -1,6 +1,6 @@
 import { Close } from "@icon-park/react";
 import { AppIcon } from "@/components/ui/AppIcon";
-import logo from "@/assets/logo.svg";
+import Logo from "@/components/logo/Logo";
 
 interface SidebarHeaderProps {
   onCloseMobile?: () => void;
@@ -9,9 +9,9 @@ interface SidebarHeaderProps {
 export function SidebarHeader({ onCloseMobile }: SidebarHeaderProps) {
   return (
     <div className="mb-8 flex shrink-0 items-center justify-between px-2">
-      <div className="flex items-center gap-2.5">
-        <img src={logo} alt="Logo" className="h-9 w-9" />
-        <span className="text-lg font-bold text-text-primary">كنز تولز</span>
+      <div className="flex items-center  w-full gap-2.5 ">
+        <Logo></Logo>
+        <span className="text-xl italic font-bold text-text-primary">كنز تولز</span>
       </div>
 
       {onCloseMobile && (

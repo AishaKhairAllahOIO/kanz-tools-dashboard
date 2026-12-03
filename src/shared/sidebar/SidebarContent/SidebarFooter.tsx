@@ -1,6 +1,7 @@
 import { NavLink } from "react-router";
 import { Logout } from "@icon-park/react";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { useAuthSession } from "@/features/auth/useAuthSession";
 
 interface SidebarFooterProps {
   onCloseMobile?: () => void;
@@ -8,6 +9,8 @@ interface SidebarFooterProps {
 }
 
 export function SidebarFooter({ onCloseMobile, onLogout }: SidebarFooterProps) {
+  const { user } = useAuthSession();
+
   return (
     <div className="mt-4 shrink-0 border-t border-border pt-4">
       <div className="flex items-center justify-between gap-2">
@@ -28,15 +31,17 @@ export function SidebarFooter({ onCloseMobile, onLogout }: SidebarFooterProps) {
           </span>
           <div className="min-w-0 flex-1 text-start">
             <p className="truncate text-xs font-semibold text-text-primary">
-              اسم المشرف
+              {user?.fullName ?? "مدير النظام"}
             </p>
-            <p className="truncate text-xs text-text-muted">الملف الشخصي</p>
+            <p className="truncate text-xs text-text-muted">
+              {user?.phone ?? "الملف الشخصي"}
+            </p>
           </div>
         </NavLink>
 
         <button
           type="button"
-          onClick={onLogout}
+          onClick={() => onLogout?.()}
           title="تسجيل الخروج"
           aria-label="تسجيل الخروج"
           className="shrink-0 rounded-xl p-2.5 text-danger hover:bg-danger-soft transition-colors"

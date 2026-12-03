@@ -1,8 +1,8 @@
 export type DeliveryTaskType =
-  | 'PICKUP_FROM_PROVIDER'
   | 'DELIVERY_TO_CLIENT'
   | 'RETURN_PICKUP'
-  | 'RETURN_TO_PROVIDER'
+  | 'PICKUP_FROM_OWNER'
+  | 'RETURN_TO_OWNER'
 
 export type DeliveryTaskStatus =
   | 'PENDING'
@@ -22,32 +22,81 @@ export interface DeliveryTask {
   id: string
   orderId: string
   orderItemId: string
+  unitId: string
   taskType: DeliveryTaskType
   status: DeliveryTaskStatus
-  employeeId: string | null
+  assignedEmployeeId: string | null
+  assignedBy: string | null
+  assignedAt: string | null
   scheduledAt: string | null
+  startedAt: string | null
   completedAt: string | null
-  notes: string | null
+  createdAt: string
 }
 
-export interface EmployeeUser {
-  id: string
-  fullName: string
-  phone: string
-  isPhoneVerified: boolean
-  accountStatus: 'ACTIVE' | 'SUSPENDED'
-  roles?: Array<'CLIENT' | 'PROVIDER' | 'ADMIN' | 'EMPLOYEE'>
+export interface DeliveryTaskListPayload {
+  items: DeliveryTask[]
+  nextCursor: string | null
 }
+
+export type OrderTaskAssignmentType = 'delivery' | 'return'
+
+export interface OrderTaskAssignmentResult {
+  orderId: string
+  employeeId: string
+  taskIds: string[]
+}
+
+export type EmployeeStatus = 'ACTIVE' | 'SUSPENDED' | 'DELETED'
+export type EmployeeStatusUpdate = Exclude<EmployeeStatus, 'DELETED'>
 
 export interface Employee {
   id: string
-  user: EmployeeUser
-  employeeType: 'DELIVERY' | 'ADMINISTRATION'
+  userId: string
+  fullName: string
+  phone: string
+  status: EmployeeStatus
+  phoneVerifiedAt: string | null
+  employeeCode: string
+  jobTitle: string | null
+  isActive: boolean
+  createdAt?: string
+  updatedAt?: string
+  deletedAt?: string | null
 }
 
 export interface EmployeeInput {
-  userId: string
-  employeeType: 'DELIVERY' | 'ADMINISTRATION'
+  fullName: string
+  phone: string
+  initialPassword: string
+  employeeCode: string
+  jobTitle?: string
+}
+
+export interface EmployeeUpdate {
+  fullName?: string
+  phone?: string
+  employeeCode?: string
+  jobTitle?: string | null
+}
+
+export type EmployeeFormSubmission =
+  | { mode: 'create'; input: EmployeeInput }
+  | { mode: 'edit'; input: EmployeeUpdate }
+
+export interface EmployeeListMeta {
+  nextCursor: string | null
+  hasMore: boolean
+}
+
+export interface EmployeeListPayload {
+  items: Employee[]
+  nextCursor: string | null
+}
+
+export interface EmployeeListResponse {
+  data: Employee[]
+  meta: EmployeeListMeta
 }
 
 export interface Technician {

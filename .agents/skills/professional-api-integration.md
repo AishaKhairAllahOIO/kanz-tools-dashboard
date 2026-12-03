@@ -12,6 +12,7 @@ Apply the same engineering principles to API integration in every project, regar
 This skill is **framework-agnostic**. It defines architectural principles and an implementation workflow, not one mandatory folder structure or library.
 
 The goal is to keep API communication:
+
 - centralized where appropriate;
 - separated from UI and business presentation logic;
 - organized by feature or domain;
@@ -56,6 +57,7 @@ A shared transport layer should own cross-cutting HTTP concerns where the projec
 - Request/response instrumentation that does not expose secrets.
 
 Rules:
+
 - Never hardcode environment-specific production URLs.
 - Keep secrets out of browser/client bundles.
 - Support the content types actually required by the backend, including JSON and multipart uploads when needed.
@@ -68,6 +70,7 @@ Rules:
 Organize endpoint operations around meaningful resources or business domains, such as users, products, orders, or reports.
 
 This layer should:
+
 - Define the operations exposed by each feature.
 - Map feature operations to verified backend endpoints.
 - Keep HTTP details out of UI components.
@@ -81,6 +84,7 @@ The exact structure is project-dependent. For example, a project may use feature
 Use the project's existing data-fetching and state-management approach.
 
 Responsibilities may include:
+
 - Fetching and caching server data.
 - Deduplicating requests.
 - Managing loading, success, and error states.
@@ -98,6 +102,7 @@ Do not introduce a new data-fetching library merely to follow this skill. If the
 UI components, pages, screens, and views should call the appropriate application or data layer rather than constructing raw HTTP requests themselves.
 
 Presentation code should focus on:
+
 - Rendering data.
 - Collecting user input.
 - Triggering application actions.
@@ -115,6 +120,7 @@ Use the strongest practical contract mechanism available in the stack:
 - Explicit request DTOs and response models.
 
 Distinguish between:
+
 - backend response models;
 - create/update request payloads;
 - query parameters;
@@ -129,6 +135,7 @@ Client-side validation improves usability but does not replace backend validatio
 First identify the actual backend authentication contract. Do not assume JWT, cookies, OAuth, or refresh tokens.
 
 Implement authentication according to the existing system:
+
 - Send credentials using the required secure mechanism.
 - Keep secrets and private credentials out of public frontend configuration.
 - Follow the backend's cookie, token, or session requirements.
@@ -145,6 +152,7 @@ Never log passwords, access tokens, refresh tokens, session cookies, or sensitiv
 Normalize errors at an appropriate shared boundary while preserving useful details for feature-specific handling.
 
 Account for relevant cases, including:
+
 - Network failures and timeouts.
 - Malformed or unexpected responses.
 - Client validation errors.
@@ -156,6 +164,7 @@ Account for relevant cases, including:
 - Cancellation or aborted requests.
 
 Rules:
+
 - Do not silently swallow errors.
 - Do not show raw stack traces or internal server details to end users.
 - Preserve field-level validation errors when the backend provides them.
@@ -168,6 +177,7 @@ Rules:
 The backend contract is the source of truth for endpoint behavior.
 
 Before implementing an operation, verify as much as possible:
+
 - HTTP method and path.
 - Path and query parameters.
 - Request body and content type.
@@ -179,6 +189,7 @@ Before implementing an operation, verify as much as possible:
 Never guess an endpoint or silently change the backend contract.
 
 If frontend and backend disagree:
+
 1. Identify the exact mismatch.
 2. Report the evidence.
 3. Do not add fragile workarounds without explaining them.
@@ -190,6 +201,7 @@ If frontend and backend disagree:
 For each requested resource, implement only the operations required by the task and supported by the backend.
 
 For applicable CRUD features, consider:
+
 - List and detail retrieval.
 - Create.
 - Update.
@@ -197,6 +209,7 @@ For applicable CRUD features, consider:
 - Search, filtering, sorting, and pagination, if required.
 
 For every operation, verify:
+
 - Correct method, route, and payload.
 - Correct handling of response data.
 - Loading and pending states.
@@ -210,6 +223,7 @@ Do not assume that delete means permanent deletion. Confirm whether the backend 
 ## 8. File Uploads and Downloads
 
 When files are involved:
+
 - Confirm accepted file types, size limits, and backend field names.
 - Use multipart/form-data when required.
 - Let the HTTP runtime set multipart boundaries; do not manually set an incomplete multipart Content-Type header.
@@ -239,6 +253,7 @@ Apply security practices appropriate to the stack:
 Use the testing tools already present in the project.
 
 Verify, as applicable:
+
 - API client behavior and error normalization.
 - Endpoint mapping and request payloads.
 - Authentication and unauthorized behavior.
@@ -260,17 +275,20 @@ Never claim that an endpoint was tested against the real backend unless it actua
 Follow this workflow for API-related tasks:
 
 ### Phase 1 — Understand
+
 - Inspect the project and backend contract.
 - Identify existing conventions and reusable infrastructure.
 - Identify unknowns and risks.
 
 ### Phase 2 — Plan
+
 - Describe the intended layers and affected features.
 - Identify files to create or modify.
 - Select libraries only when necessary and compatible with the project.
 - Keep the plan proportional to the project's size.
 
 ### Phase 3 — Implement
+
 - Extend or create the shared transport layer only as needed.
 - Implement feature/domain API operations.
 - Add or update types and runtime validation where appropriate.
@@ -279,12 +297,15 @@ Follow this workflow for API-related tasks:
 - Implement loading, empty, error, and success states.
 
 ### Phase 4 — Verify
+
 - Test relevant operations.
 - Run project checks.
 - Review the diff for duplicated logic, unnecessary abstractions, unrelated changes, and security issues.
 
 ### Phase 5 — Report
+
 Summarize:
+
 - What changed.
 - Which endpoints/features were integrated.
 - Which existing conventions or libraries were reused.

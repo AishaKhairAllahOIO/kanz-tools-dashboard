@@ -1,29 +1,42 @@
-import { apiClient, unwrapSuccess } from '@/shared/api/client'
+import { ApiError, apiClient, unwrapSuccess } from '@/shared/api/client'
 import type { PageMeta, SuccessEnvelope } from '@/shared/types/api'
 import type {
   DeliveryTask,
   DeliveryTaskCreate,
+  DeliveryTaskListPayload,
   DeliveryTaskStatus,
   DeliveryTaskType,
   Employee,
   EmployeeInput,
+  EmployeeListPayload,
+  EmployeeListResponse,
+  EmployeeStatusUpdate,
+  EmployeeUpdate,
+  OrderTaskAssignmentResult,
+  OrderTaskAssignmentType,
   Technician,
   TechnicianReservation,
   ConditionReport,
 } from '@/features/operations/types'
 
+const employeeAccountsPath = '/admin/employee-accounts'
+
 export const operationsApi = {
   async listDeliveryTasks(
     status?: DeliveryTaskStatus,
     taskType?: DeliveryTaskType,
-    page = 1,
-    perPage = 20,
-  ): Promise<{ data: DeliveryTask[]; meta?: PageMeta }> {
-    const response = await apiClient.get<SuccessEnvelope<DeliveryTask[]>>(
-      '/admin/delivery/tasks',
-      { params: { status, taskType, page, perPage } },
-    )
-    return { data: response.data.data, meta: response.data.meta }
+  ): Promise<{ data: DeliveryTask[] }> {
+    const response = await apiClient.get<
+      SuccessEnvelope<DeliveryTaskListPayload>
+    >('/admin/delivery/tasks', { params: { status, taskType } })
+    const { items } = response.data.data
+    if (!Array.isArray(items)) {
+      throw new ApiError('The delivery task list response must contain an items array.', {
+        status: response.status,
+      })
+    }
+
+    return { data: items }
   },
 
   async createDeliveryTask(
@@ -37,12 +50,19 @@ export const operationsApi = {
     return unwrapSuccess(response)
   },
 
-  async assignDeliveryTask(
-    taskId: string,
+  async assignOrderTasks(
+    orderId: string,
     employeeId: string,
-  ): Promise<DeliveryTask> {
-    const response = await apiClient.post<SuccessEnvelope<DeliveryTask>>(
-      `/admin/delivery/tasks/${taskId}/assign`,
+    assignmentType: OrderTaskAssignmentType,
+  ): Promise<OrderTaskAssignmentResult> {
+    const assignmentPath =
+      assignmentType === 'delivery'
+        ? 'delivery-assignment'
+        : 'return-assignment'
+    const response = await apiClient.patch<
+      SuccessEnvelope<OrderTaskAssignmentResult>
+    >(
+      `/admin/orders/${orderId}/${assignmentPath}`,
       { employeeId },
       { headers: { 'Content-Type': 'application/json' } },
     )
@@ -50,19 +70,39 @@ export const operationsApi = {
   },
 
   async listEmployees(
-    page = 1,
-    perPage = 20,
-  ): Promise<{ data: Employee[]; meta?: PageMeta }> {
-    const response = await apiClient.get<SuccessEnvelope<Employee[]>>(
-      '/admin/employees',
-      { params: { page, perPage } },
+    cursor: string | null = null,
+    pageSize = 25,
+  ): Promise<EmployeeListResponse> {
+    const response = await apiClient.get<SuccessEnvelope<EmployeeListPayload>>(
+      employeeAccountsPath,
+      { params: { cursor: cursor ?? undefined, pageSize } },
     )
-    return { data: response.data.data, meta: response.data.meta }
+    const { items, nextCursor } = response.data.data
+    if (!Array.isArray(items)) {
+      throw new ApiError('The employee list response must contain an items array.', {
+        status: response.status,
+      })
+    }
+
+    return {
+      data: items,
+      meta: {
+        nextCursor,
+        hasMore: nextCursor !== null,
+      },
+    }
+  },
+
+  async getEmployee(employeeId: string): Promise<Employee> {
+    const response = await apiClient.get<SuccessEnvelope<Employee>>(
+      `${employeeAccountsPath}/${employeeId}`,
+    )
+    return unwrapSuccess(response)
   },
 
   async createEmployee(input: EmployeeInput): Promise<Employee> {
     const response = await apiClient.post<SuccessEnvelope<Employee>>(
-      '/admin/employees',
+      employeeAccountsPath,
       input,
       { headers: { 'Content-Type': 'application/json' } },
     )
@@ -71,14 +111,29 @@ export const operationsApi = {
 
   async updateEmployee(
     employeeId: string,
-    input: EmployeeInput,
+    input: EmployeeUpdate,
   ): Promise<Employee> {
     const response = await apiClient.patch<SuccessEnvelope<Employee>>(
-      `/admin/employees/${employeeId}`,
+      `${employeeAccountsPath}/${employeeId}`,
       input,
       { headers: { 'Content-Type': 'application/json' } },
     )
     return unwrapSuccess(response)
+  },
+
+  async deleteEmployee(employeeId: string): Promise<void> {
+    await apiClient.delete(`${employeeAccountsPath}/${employeeId}`)
+  },
+
+  async setEmployeeStatus(
+    employeeId: string,
+    status: EmployeeStatusUpdate,
+  ): Promise<void> {
+    await apiClient.patch(
+      `${employeeAccountsPath}/${employeeId}/status`,
+      { status },
+      { headers: { 'Content-Type': 'application/json' } },
+    )
   },
 
   async listTechnicians(

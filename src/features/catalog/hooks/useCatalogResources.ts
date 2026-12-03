@@ -48,6 +48,16 @@ export function useUpdateProduct() {
   })
 }
 
+export function useDeleteProduct() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (productId: string) => catalogApi.deleteProduct(productId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['catalog', 'products'] })
+    },
+  })
+}
+
 export function useCreateVariant() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -115,6 +125,20 @@ export function useUpdatePackage() {
       void queryClient.invalidateQueries({ queryKey: ['catalog', 'packages'] })
       void queryClient.invalidateQueries({
         queryKey: catalogResourceKeys.package(variables.packageId),
+      })
+    },
+  })
+}
+
+export function useDeletePackage() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (packageId: string) => catalogApi.deletePackage(packageId),
+    onSuccess: (_result, packageId) => {
+      void queryClient.invalidateQueries({ queryKey: ['catalog', 'packages'] })
+      queryClient.removeQueries({
+        queryKey: catalogResourceKeys.package(packageId),
+        exact: true,
       })
     },
   })

@@ -4,8 +4,6 @@ import {
   CategoryManagement,
   ChartHistogram,
   Delivery,
-  Dollar,
-  Finance,
   List,
   Message,
   Peoples,
@@ -15,7 +13,6 @@ import {
   ShoppingCart,
   TagOne,
   Tool,
-  Transaction,
   Wallet,
 } from '@icon-park/react';
 import type { IconParkIcon } from '@/components/ui/AppIcon';
@@ -26,6 +23,7 @@ export interface NavLinkItem {
   to: string;
   icon: IconParkIcon;
   end?: boolean;
+  requiresNonSuperAdmin?: boolean;
 }
 
 export interface NavGroupItem {
@@ -45,7 +43,6 @@ export const NAV_ITEMS: SidebarEntry[] = [
     icon: CategoryManagement,
     children: [
       { label: 'التصنيفات', to: '/catalog/categories', icon: CategoryManagement },
-      { label: 'اقتراحات التصنيفات', to: '/catalog/category-suggestions', icon: Message },
       { label: 'المنتجات', to: '/catalog/products', icon: Box },
       { label: 'المتغيرات', to: '/catalog/variants', icon: TagOne },
       { label: 'الباقات المختارة', to: '/catalog/curated-packages', icon: ShoppingCart },
@@ -58,7 +55,6 @@ export const NAV_ITEMS: SidebarEntry[] = [
     children: [
       { label: 'الوحدات الفعلية', to: '/marketplace/physical-units', icon: Box },
       { label: 'تقييمات الوحدات', to: '/marketplace/unit-reviews', icon: Message },
-      { label: 'المزودون', to: '/marketplace/providers', icon: Delivery },
     ],
   },
   {
@@ -66,20 +62,27 @@ export const NAV_ITEMS: SidebarEntry[] = [
     label: 'العمليات',
     icon: List,
     children: [
-      { label: 'الطلبات', to: '/operations/orders', icon: ShoppingCart },
-      { label: 'المهام', to: '/operations/tasks', icon: Calendar },
-      { label: 'الموظفون', to: '/operations/employees', icon: Peoples },
+      {
+        label: 'المهام',
+        to: '/operations/tasks',
+        icon: Calendar,
+        requiresNonSuperAdmin: true,
+      },
+      {
+        label: 'الموظفون',
+        to: '/operations/employees',
+        icon: Peoples,
+        requiresNonSuperAdmin: true,
+      },
       { label: 'الفنيون', to: '/operations/technicians', icon: Tool },
     ],
   },
   {
     type: 'group',
     label: 'المالية',
-    icon: Finance,
+    icon: Wallet,
     children: [
-      { label: 'المعاملات / سجل الحسابات', to: '/finance/transactions', icon: Transaction },
       { label: 'المدفوعات', to: '/finance/payouts', icon: Wallet },
-      { label: 'التأمين', to: '/finance/insurance', icon: Shield },
     ],
   },
   {
@@ -88,8 +91,11 @@ export const NAV_ITEMS: SidebarEntry[] = [
     icon: Setting,
     children: [
       { label: 'مناطق التوصيل', to: '/settings/delivery-zones', icon: Delivery },
-      { label: 'رسوم التوصيل', to: '/settings/delivery-fees', icon: Dollar },
-      { label: 'تسعير الفنيين', to: '/settings/technician-pricing', icon: Tool },
+      {
+        label: 'إدارة المشرفين',
+        to: '/settings/admins',
+        icon: Shield,
+      },
     ],
   },
 ];

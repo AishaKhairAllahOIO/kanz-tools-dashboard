@@ -1,76 +1,79 @@
 @import "tailwindcss";
 @import "@icon-park/react/styles/index.css";
+
 @theme {
-  --font-sans: "Cairo", sans-serif;
+  --font-sans: "Changa", system-ui, sans-serif;
 
   /* ألوان الهوية (Brand) */
-  --color-primary: #2563eb;
-  --color-primary-hover: #1d4ed8;
-  --color-primary-soft: #eff6ff;
+  --color-primary: #ff8b00;
+  --color-primary-hover: #ff9f2e;
+  --color-primary-soft: rgba(255, 139, 0, 0.14);
 
-  --color-secondary: #0f172a;
-  --color-secondary-hover: #1e293b;
+  --color-secondary: #2d3748;
+  --color-secondary-hover: #3b475c;
 
-  /* ألوان الخلفيات والأسطح (Surface & Borders) */
-  --color-canvas: #f8fafc;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f1f5f9;
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+  --color-accent: #0da3a3;
+  --color-accent-hover: #12bcbc;
+  --color-accent-soft: rgba(13, 163, 163, 0.15);
 
-  /* ألوان النصوص (Text) */
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #475569;
-  --color-text-muted: #94a3b8;
-  --color-text-inverse: #ffffff;
+  /* ألوان الخلفيات والأسطح - الوضع الداكن (Dark Surfaces & Borders) */
+  --color-canvas: #131822;          /* خلفية الصفحة الرئيسية */
+  --color-surface: #1c2331;         /* البطاقات، الجداول، والقائمة الجانبية */
+  --color-surface-muted: #263042;   /* ترويسة الجدول (بديل الأزرق الفاتح) */
+  --color-border: #2d3748;          /* حدود ناعمة بلون الهوية الداكن */
+  --color-border-strong: #475569;   /* حدود واضحة وعناصر التمرير */
+
+  /* ألوان النصوص (High-Contrast Dark Mode Text) */
+  --color-text-primary: #f8fafc;    /* أبيض ناصع للعناوين والبيانات */
+  --color-text-secondary: #cbd5e1;  /* رمادي فاتح للنصوص الثانوية */
+  --color-text-muted: #8da6c4;      /* أزرق فولاذي من الهوية للتفاصيل الخفيفة */
+  --color-text-inverse: #131822;
 
   /* ألوان الحالات (Status) */
-  --color-success: #16a34a;
-  --color-success-soft: #f0fdf4;
+  --color-success: #14b8a6;
+  --color-success-soft: rgba(13, 163, 163, 0.16);
 
-  --color-warning: #d97706;
-  --color-warning-soft: #fffbeb;
+  --color-warning: #ffb347;         /* برتقالي فاتح مقروء للنصوص في الوضع الداكن */
+  --color-warning-soft: rgba(255, 139, 0, 0.16);
 
-  --color-danger: #db2626;
-  --color-danger-soft: #ffe2f2;
-  --font-sans: "Cairo", sans-serif;
+  --color-danger: #f87171;
+  --color-danger-soft: rgba(239, 68, 68, 0.16);
 
   /* أحجام خطوط متجاوبة تلقائياً (Fluid Typography) */
-  --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);      /* 12px -> 14px */
-  --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);         /* 14px -> 16px */
-  --text-base: clamp(1rem, 0.95rem + 0.4vw, 1.125rem);       /* 16px -> 18px */
-  --text-lg: clamp(1.125rem, 1.05rem + 0.6vw, 1.375rem);     /* 18px -> 22px */
-  --text-xl: clamp(1.25rem, 1.1rem + 0.9vw, 1.75rem);        /* 20px -> 28px */
-  --text-2xl: clamp(1.5rem, 1.25rem + 1.4vw, 2.25rem);       /* 24px -> 36px */
-  --text-3xl: clamp(1.875rem, 1.5rem + 2vw, 3rem);           /* 30px -> 48px */
-  --text-4xl: clamp(2.25rem, 1.75rem + 2.8vw, 3.75rem);      /* 36px -> 60px */
+  --text-xs: clamp(0.75rem, 0.72rem + 0.15vw, 0.8125rem);
+  --text-sm: clamp(0.8125rem, 0.78rem + 0.2vw, 0.875rem);
+  --text-base: clamp(0.875rem, 0.85rem + 0.2vw, 0.95rem);
+  --text-lg: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
+  --text-xl: clamp(1.125rem, 1.05rem + 0.45vw, 1.375rem);
+  --text-2xl: clamp(1.375rem, 1.25rem + 0.7vw, 1.75rem);
+  --text-3xl: clamp(1.625rem, 1.45rem + 0.9vw, 2.125rem);
+  --text-4xl: clamp(2rem, 1.7rem + 1.4vw, 2.75rem);
 }
+
 @layer base {
   html {
     font-size: 16px;
     scroll-behavior: smooth;
+    color-scheme: dark;
   }
 
   body {
-    @apply font-sans text-base leading-relaxed text-gray-900 antialiased;
+    @apply font-sans text-sm leading-normal bg-canvas text-text-primary antialiased;
   }
 
   h1 {
-    @apply text-3xl font-bold leading-tight;
+    @apply text-2xl font-bold tracking-tight text-text-primary;
   }
 
   h2 {
-    @apply text-2xl font-bold leading-snug;
+    @apply text-xl font-bold tracking-tight text-text-primary;
   }
 
   h3 {
-    @apply text-xl font-semibold leading-snug;
-  }
-
-  p {
-    @apply text-base leading-relaxed;
+    @apply text-lg font-semibold text-text-primary;
   }
 }
+
 @utility scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-strong) transparent;

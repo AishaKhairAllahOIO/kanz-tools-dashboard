@@ -7,7 +7,10 @@ interface SidebarContentProps {
   onLogout?: () => void;
 }
 
-export function SidebarContent({ onCloseMobile, onLogout }: SidebarContentProps) {
+export function SidebarContent({
+  onCloseMobile,
+  onLogout,
+}: SidebarContentProps) {
   return (
     <div className="flex h-full flex-col bg-surface border-s border-border px-4 py-6">
       <SidebarHeader onCloseMobile={onCloseMobile} />
